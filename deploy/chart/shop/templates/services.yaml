@@ -1,0 +1,70 @@
+{{- range $role, $cfg := .Values.services }}
+{{- $c := merge (dict) ($cfg | default dict) $.Values.defaults }}
+{{- range $track := list "stable" "canary" }}
+{{- $kind := ternary "release" "canary" (eq $track "stable") }}
+{{- $rel := include "shop.release" (dict "root" $ "kind" $kind "role" $role) | fromYaml }}
+{{- $on := or (eq $track "stable") (eq (toString (dig $role "enabled" false ($.Values.canary | default dict))) "true") }}
+{{- if $on }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $role }}{{ if eq $track "canary" }}-canary{{ end }}
+  labels: {app: {{ $role }}, track: {{ $track }}, sentrygrid.dev/scrape: "true"}
+spec:
+  replicas: {{ if eq $track "canary" }}1{{ else }}{{ $c.replicas }}{{ end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {app: {{ $role }}, track: {{ $track }}}
+  template:
+    metadata:
+      labels: {app: {{ $role }}, track: {{ $track }}, sentrygrid.dev/scrape: "true"}
+      annotations: {sentrygrid.dev/version: {{ $rel.version | quote }}}
+    spec:
+      terminationGracePeriodSeconds: 5
+      {{- with $.Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: app
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          args: [sentrygrid.demo.service]
+          env: {{ include "shop.env" (dict "root" $ "role" $role "track" $track "rel" $rel) | nindent 12 }}
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: {cpu: {{ $c.cpu }}, memory: {{ $c.memory }}}
+            limits: {cpu: {{ $c.cpu }}, memory: {{ $c.memory }}}
+          volumeMounts: [{name: state, mountPath: /state}]
+      volumes: [{name: state, emptyDir: {}}]
+{{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $role }}
+  labels: {app: {{ $role }}}
+spec:
+  selector: {app: {{ $role }}}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $role }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: {{ $role }}, track: stable}
+{{- end }}

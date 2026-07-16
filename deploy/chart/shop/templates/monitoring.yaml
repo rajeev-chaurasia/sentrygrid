@@ -1,0 +1,45 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: shop}
+spec:
+  selector: {matchLabels: {sentrygrid.dev/scrape: "true"}}
+  podTargetLabels: [app, track]
+  podMetricsEndpoints: [{port: http, path: /metrics/, interval: 10s}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: shop-slo}
+spec:
+  groups:
+    - name: shop-slo
+      interval: 10s
+      rules:
+        - record: sg:availability:ratio_rate1m
+          expr: |
+            sum by (namespace, app) (rate(sg_requests_total{code=~"2.."}[1m]))
+              / sum by (namespace, app) (rate(sg_requests_total[1m]))
+        - record: sg:latency_p99:1m
+          expr: histogram_quantile(0.99, sum by (namespace, app, le) (rate(sg_request_seconds_bucket[1m])))
+        - record: sg:consumer_lag
+          expr: sum by (namespace, app) (sg_consumer_lag)
+        - record: sg:cpu_saturation:1m
+          expr: max by (namespace, app) (rate(process_cpu_seconds_total{app!=""}[1m]) / sg_cpu_limit_cores)
+        - alert: SGAvailabilityLow
+          expr: sg:availability:ratio_rate1m < 0.95
+          for: 1m
+          labels: {severity: page}
+        - alert: SGLatencyHigh
+          expr: sg:latency_p99:1m > 0.5
+          for: 1m
+          labels: {severity: page}
+        - alert: SGConsumerLagHigh
+          expr: sg:consumer_lag > 2000
+          for: 1m
+          labels: {severity: page}
+        - alert: SGSaturated
+          expr: sg:cpu_saturation:1m > 0.9
+          for: 1m
+          labels: {severity: page}
+        - alert: SGPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="shop"}[5m]) > 2
+          labels: {severity: page}

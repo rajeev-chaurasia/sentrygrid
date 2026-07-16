@@ -1,0 +1,4 @@
+apiVersion: v2
+name: shop
+description: Twelve demo services, their dependencies and a load generator
+version: 0.1.0

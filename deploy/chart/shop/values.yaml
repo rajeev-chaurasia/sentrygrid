@@ -1,0 +1,52 @@
+image:
+  repository: sentrygrid
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# A release of one service is its version plus whatever faults that version
+# carries. A canary runs the canary release on one extra pod beside stable.
+defaultRelease: &release
+  version: v1
+  errorRate: "0"
+  latencyMs: "0"
+  cpuMs: "0"
+  crash: "false"
+  unready: "false"
+  consumeMs: "0"
+
+defaults:
+  replicas: 2
+  cpu: 500m
+  memory: 256Mi
+
+services:
+  gateway: {}
+  catalog: {}
+  search: {}
+  pricing: {}
+  inventory: {}
+  cart: {}
+  checkout: {}
+  payments: {}
+  users: {}
+  orders-consumer: {}
+  ledger-worker: {}
+  notify-worker: {}
+
+# Per-service overrides, set by Argo CD parameters:
+#   release.<role>.version, release.<role>.errorRate, ...
+#   canary.<role>.enabled, canary.<role>.version, ...
+release: {}
+canary: {}
+
+loadgen:
+  enabled: true
+  rates: '{"browse": 20, "cart": 10, "checkout": 5, "account": 5}'
+
+otlpEndpoint: http://otel-collector-opentelemetry-collector.monitoring:4318
+
+# Where the shop's pods may run. Empty on kind.
+nodeSelector: {}
+tolerations: []
+dependencyNodeSelector: {}
+dependencyTolerations: []
