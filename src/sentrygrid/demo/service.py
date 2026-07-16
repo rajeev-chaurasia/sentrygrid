@@ -115,6 +115,7 @@ class Runtime:
         self.redis: aioredis.Redis | None = None
         self.pg: psycopg_pool.AsyncConnectionPool | None = None
         self.producer: AIOKafkaProducer | None = None
+        self.connecting: asyncio.Task[None] | None = None
         self.tracer = trace.get_tracer("sentrygrid.demo")
 
     def needs(self, kind: str) -> bool:
@@ -134,12 +135,27 @@ class Runtime:
             )
             await self.pg.open(wait=False)
         if self.needs("kafka"):
-            self.producer = AIOKafkaProducer(
+            self.connecting = asyncio.create_task(self.connect_producer())
+
+    async def connect_producer(self) -> None:
+        # Retried in the background: exiting because Kafka is not up yet would
+        # restart the pod and look exactly like the crash loops being detected.
+        while True:
+            producer = AIOKafkaProducer(
                 bootstrap_servers=self.cfg.kafka, request_timeout_ms=int(TIMEOUT_S * 1000)
             )
-            await self.producer.start()
+            try:
+                await producer.start()
+            except Exception:
+                await producer.stop()
+                await asyncio.sleep(2)
+                continue
+            self.producer = producer
+            return
 
     async def stop(self) -> None:
+        if self.connecting:
+            self.connecting.cancel()
         await self.http.aclose()
         if self.producer:
             await self.producer.stop()
@@ -179,7 +195,8 @@ class Runtime:
                     (self.cfg.role.name, payload.decode(errors="replace")),
                 )
         elif step.kind == "kafka":
-            assert self.producer is not None
+            if self.producer is None:
+                raise ConnectionError("kafka producer not connected yet")
             await self.producer.send_and_wait(step.target, payload)
 
     async def work(self, payload: bytes) -> int:
@@ -210,6 +227,16 @@ async def ensure_schema(dsn: str) -> None:
 
 
 async def consume(rt: Runtime) -> None:
+    while True:
+        try:
+            await consume_once(rt)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            await asyncio.sleep(2)
+
+
+async def consume_once(rt: Runtime) -> None:
     role = rt.cfg.role
     assert role.consumes is not None
     consumer = AIOKafkaConsumer(
@@ -290,7 +317,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     app.mount("/metrics", make_asgi_app())
-    CPU_LIMIT.set(float(os.environ.get("CPU_LIMIT", "1")))
+    CPU_LIMIT.set(float(os.environ.get("CPU_LIMIT_MILLICORES", "1000")) / 1000)
     VERSION.labels(cfg.version).set(1)
 
     @app.get("/healthz")
