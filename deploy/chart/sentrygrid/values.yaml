@@ -1,0 +1,16 @@
+image:
+  repository: sentrygrid
+  tag: dev
+  pullPolicy: IfNotPresent
+# The namespace whose services SentryGrid watches and repairs.
+target: shop
+argocd:
+  namespace: argocd
+  application: shop
+prometheus: http://kube-prometheus-stack-prometheus.monitoring:9090
+tempo: http://tempo.monitoring:3200
+interval: 10
+# Comparison runs only: plan and act with every guard switched off.
+guards: true
+nodeSelector: {}
+tolerations: []

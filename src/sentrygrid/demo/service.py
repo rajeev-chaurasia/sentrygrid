@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 import psycopg_pool
 import redis.asyncio as aioredis
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
@@ -51,6 +52,11 @@ LAG = Gauge("sg_consumer_lag", "Messages behind the end of the assigned partitio
 VERSION = Gauge("sg_version_info", "Running version", ["version"])
 
 TIMEOUT_S = 2.0
+SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS events "
+    "(id bigserial PRIMARY KEY, role text, body text, at timestamptz DEFAULT now())"
+)
+INSERT = "INSERT INTO events (role, body) VALUES (%s, %s)"
 
 
 @dataclass
@@ -190,10 +196,18 @@ class Runtime:
         elif step.kind == "postgres":
             assert self.pg is not None
             async with self.pg.connection() as conn:
-                await conn.execute(
-                    "INSERT INTO events (role, body) VALUES (%s, %s)",
-                    (self.cfg.role.name, payload.decode(errors="replace")),
-                )
+                try:
+                    await conn.execute(
+                        INSERT, (self.cfg.role.name, payload.decode(errors="replace"))
+                    )
+                except psycopg.errors.UndefinedTable:
+                    # Postgres keeps its data in the pod, so a new Postgres pod
+                    # starts empty; the table is made again on first use.
+                    await conn.rollback()
+                    await conn.execute(SCHEMA)
+                    await conn.execute(
+                        INSERT, (self.cfg.role.name, payload.decode(errors="replace"))
+                    )
         elif step.kind == "kafka":
             if self.producer is None:
                 raise ConnectionError("kafka producer not connected yet")
@@ -217,13 +231,8 @@ class Runtime:
 
 
 async def ensure_schema(dsn: str) -> None:
-    import psycopg
-
     async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as conn:
-        await conn.execute(
-            "CREATE TABLE IF NOT EXISTS events "
-            "(id bigserial PRIMARY KEY, role text, body text, at timestamptz DEFAULT now())"
-        )
+        await conn.execute(SCHEMA)
 
 
 async def consume(rt: Runtime) -> None:

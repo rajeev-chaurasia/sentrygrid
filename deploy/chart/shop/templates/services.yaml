@@ -35,12 +35,16 @@ spec:
           args: [sentrygrid.demo.service]
           env: {{ include "shop.env" (dict "root" $ "role" $role "track" $track "rel" $rel) | nindent 12 }}
           ports: [{name: http, containerPort: 8080}]
+          # One Python event loop serves probes and traffic alike, so a busy
+          # but healthy replica can take more than the default second to answer.
           readinessProbe:
             httpGet: {path: /readyz, port: http}
             periodSeconds: 5
+            timeoutSeconds: 3
           livenessProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 3
           resources:
             requests: {cpu: {{ $c.cpu }}, memory: {{ $c.memory }}}
