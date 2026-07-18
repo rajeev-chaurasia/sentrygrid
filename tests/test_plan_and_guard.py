@@ -45,7 +45,13 @@ def test_a_cache_that_hangs_is_restarted_but_postgres_is_not() -> None:
         "redis", replicas=1, ready_pods=("redis-a",), pods=("redis-a",), min_available=0
     )
     pg = workload(
-        "postgres", replicas=1, ready_pods=("pg-a",), pods=("pg-a",), min_available=0, stateful=True
+        "postgres",
+        infra=True,
+        replicas=1,
+        ready_pods=("pg-a",),
+        pods=("pg-a",),
+        min_available=0,
+        stateful=True,
     )
     view = View(NOW, {"redis": redis, "postgres": pg})
     guard = Guard()
@@ -155,3 +161,9 @@ def test_no_allowed_action_breaks_a_bound(
         done.append((t, b))
     for inc in ("i1", "i2"):
         assert sum(a.incident == inc for _, a in done) <= limits.budget_per_incident
+
+
+def test_a_blamed_service_with_no_stuck_replica_is_held_not_restarted() -> None:
+    view = View(NOW, {"cart": workload("cart")})
+    [a] = plan(incident("cart", IncidentClass.DEPENDENCY), view)
+    assert a.kind == ActionKind.HOLD

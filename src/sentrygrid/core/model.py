@@ -65,6 +65,7 @@ class Workload:
     ready_pods: tuple[str, ...]
     min_available: int
     stateful: bool = False  # holds data a restart would lose
+    infra: bool = False  # a third-party dependency with no metrics of its own
     consumer: bool = False  # scales with a topic's partitions
     pods: tuple[str, ...] = ()
     release: str = ""

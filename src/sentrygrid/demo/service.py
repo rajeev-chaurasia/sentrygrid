@@ -95,6 +95,11 @@ class Config:
         )
 
 
+def peer(step: Step) -> str:
+    # Blame names what was called: the broker for a produce, not the topic.
+    return "kafka" if step.kind == "kafka" else step.target
+
+
 def burn(ms: float) -> None:
     # Deliberately blocks the event loop: a CPU-bound handler is what makes a
     # single process saturate under load instead of only getting slower.
@@ -174,15 +179,15 @@ class Runtime:
         with self.tracer.start_as_current_span(
             f"{step.kind} {step.target}", kind=trace.SpanKind.CLIENT
         ) as span:
-            span.set_attribute("peer.service", step.target)
+            span.set_attribute("peer.service", peer(step))
             try:
                 await asyncio.wait_for(self._call(step, payload), TIMEOUT_S)
             except Exception as e:
                 outcome = "timeout" if isinstance(e, TimeoutError) else "error"
-                DOWNSTREAM.labels(step.target, outcome).inc()
+                DOWNSTREAM.labels(peer(step), outcome).inc()
                 span.set_status(Status(StatusCode.ERROR, outcome))
                 raise
-            DOWNSTREAM.labels(step.target, "ok").inc()
+            DOWNSTREAM.labels(peer(step), "ok").inc()
 
     async def _call(self, step: Step, payload: bytes) -> None:
         if step.kind == "http":

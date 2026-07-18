@@ -56,6 +56,10 @@ def plan(incident: Incident, view: View) -> list[Action]:
                     )
                     for p in stuck
                 ]
+            if not w.infra:
+                # A service of the shop reports its own health; if none of its
+                # replicas looks wrong, restarting it is a guess.
+                return hold(f"callers blame {w.name} but no replica of it looks stuck")
             return [
                 Action(
                     ActionKind.RESTART, w.name, key, "callers are failing on this dependency", pod=p

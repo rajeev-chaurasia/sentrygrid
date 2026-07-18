@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -24,6 +25,9 @@ log = logging.getLogger(__name__)
 
 # Dependencies whose data lives in the pod: restarting them loses it.
 STATEFUL = {"postgres", "kafka"}
+INFRA = {"redis", "postgres", "kafka"}
+# Readiness failures while a pod is still starting are expected, not a fault.
+STARTUP_GRACE_S = 120.0
 CONSUMERS = {"orders-consumer", "ledger-worker", "notify-worker"}
 
 SLO_QUERIES: dict[SignalKind, str] = {
@@ -67,6 +71,9 @@ class Sources:
     argocd_namespace: str = "argocd"
 
     def __post_init__(self) -> None:
+        # Anything that happened before SentryGrid was watching is history it
+        # did not see unfold, so it is not acted on.
+        self.started = time.time()
         self.http = httpx.Client(timeout=10)
         self.core = client.CoreV1Api()
         self.apps = client.AppsV1Api()
@@ -112,13 +119,17 @@ class Sources:
             when = ts(e.get("lastTimestamp") or e.get("eventTime") or e.get("firstTimestamp"))
             obj = e.get("involvedObject", {})
             name = obj.get("name", "")
-            if obj.get("kind") != "Pod" or now - when > window or name not in pods:
+            if obj.get("kind") != "Pod" or name not in pods:
+                continue
+            if when < self.started or now - when > window:
                 continue
             app = label(pods[name], "app")
             if e.get("reason") == "BackOff":
                 out.append(Signal(when, app, SignalKind.CRASH_LOOP, pod=name))
             elif e.get("reason") == "Unhealthy" and "Readiness" in e.get("message", ""):
-                out.append(Signal(when, app, SignalKind.UNREADY, pod=name))
+                started = ts(pods[name].get("status", {}).get("startTime"))
+                if when - started > STARTUP_GRACE_S:
+                    out.append(Signal(when, app, SignalKind.UNREADY, pod=name))
         for name, p in pods.items():
             for cs in p.get("status", {}).get("containerStatuses", []):
                 if cs.get("state", {}).get("waiting", {}).get("reason") == "CrashLoopBackOff":
@@ -157,6 +168,7 @@ class Sources:
                 ready_pods=ready,
                 min_available=int(pdb["spec"].get("minAvailable", 0)) if pdb else 0,
                 stateful=app in STATEFUL,
+                infra=app in INFRA,
                 consumer=app in CONSUMERS,
                 pods=tuple(sorted(p["metadata"]["name"] for p in mine)),
                 release=template.get("annotations", {}).get("sentrygrid.dev/version", ""),
@@ -171,7 +183,7 @@ class Sources:
             f"{self.tempo}/api/search",
             params={
                 "q": TRACE_QUERY,
-                "start": int(now - window),
+                "start": int(max(now - window, self.started)),
                 "end": int(now),
                 "limit": 300,
                 "spss": 20,
