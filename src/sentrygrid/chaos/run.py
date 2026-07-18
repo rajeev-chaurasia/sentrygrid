@@ -126,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--per-class", type=int, default=15)
     p.add_argument("--only", default="", help="comma-separated fault ids or classes")
+    p.add_argument("--first-of-each", action="store_true", help="smoke: one fault per mechanism")
     p.add_argument("--deadline", type=float, default=480)
     p.add_argument("--stable", type=float, default=60)
     p.add_argument("--land-within", type=float, default=240)
@@ -138,6 +139,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.only:
         keep = set(args.only.split(","))
         faults = [f for f in faults if str(f.id) in keep or f.klass in keep or f.mechanism in keep]
+    if args.first_of_each:
+        first: dict[str, Fault] = {}
+        for f in faults:
+            first.setdefault(f.mechanism, f)
+        faults = sorted(first.values(), key=lambda f: f.id)
     inj = Injector(args.namespace, args.argocd_app, args.spike_rate, args.backlog_rate)
     judge = Judge(args.namespace, args.prometheus)
     stop = threading.Event()
