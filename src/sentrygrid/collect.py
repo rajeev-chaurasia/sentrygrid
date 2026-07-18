@@ -103,11 +103,7 @@ class Sources:
     # Kubernetes
 
     def items(self, resp: Any) -> list[dict[str, Any]]:
-        # Plain JSON, camelCase keys: every field of a Kubernetes object is
-        # optional, and dict lookups with defaults say so more plainly than
-        # attribute access on the generated models.
-        out: list[dict[str, Any]] = client.ApiClient().sanitize_for_serialization(resp)["items"]  # type: ignore[no-untyped-call]
-        return out
+        return items(resp)
 
     def pods(self) -> list[dict[str, Any]]:
         return self.items(self.core.list_namespaced_pod(self.namespace))
@@ -248,6 +244,16 @@ class Sources:
                 log.warning("collect %s failed: %s", name, e)
                 SOURCE_ERRORS[name] = SOURCE_ERRORS.get(name, 0) + 1
         return out
+
+
+def items(resp: Any) -> list[dict[str, Any]]:
+    """A Kubernetes list as plain JSON with camelCase keys.
+
+    Every field of a Kubernetes object is optional, and dict lookups with
+    defaults say so more plainly than attribute access on the generated models.
+    """
+    out: list[dict[str, Any]] = client.ApiClient().sanitize_for_serialization(resp)["items"]  # type: ignore[no-untyped-call]
+    return out
 
 
 def label(obj: dict[str, Any], key: str, default: str = "") -> str:

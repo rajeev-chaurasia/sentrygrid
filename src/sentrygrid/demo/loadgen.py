@@ -1,8 +1,8 @@
 """Open-loop traffic for the demo services.
 
 Base traffic enters through the gateway at fixed rates. The injector adds
-direct traffic to one service (a saturation incident) or a burst of messages
-on a topic (a backlog for the workers) through the admin endpoints.
+direct traffic to one service (a saturation incident) or a steady stream of
+messages on a topic (a backlog for the workers) through the admin endpoints.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from fastapi import FastAPI
 from prometheus_client import Counter, make_asgi_app
 
 SENT = Counter("sg_loadgen_requests_total", "Requests sent", ["target", "code"])
+PRODUCED = Counter("sg_loadgen_produced_total", "Extra messages produced", ["topic"])
 DROPPED = Counter("sg_loadgen_dropped_total", "Requests not sent because too many were open")
 
 BASE_RATES = {"browse": 20.0, "cart": 10.0, "checkout": 5.0, "account": 5.0}
@@ -30,6 +31,7 @@ class Load:
     def __init__(self, base: dict[str, float], kafka: str) -> None:
         self.base = base
         self.extra: dict[str, float] = {}
+        self.produce: dict[str, float] = {}
         self.kafka = kafka
         self.open = 0
         self.client = httpx.AsyncClient(timeout=5, limits=httpx.Limits(max_connections=MAX_OPEN))
@@ -79,13 +81,32 @@ class Load:
         finally:
             self.open -= 1
 
-    async def burst(self, topic: str, count: int) -> None:
+    def set_produce(self, topic: str, rate: float) -> None:
+        self.produce[topic] = rate
+        key = f"produce:{topic}"
+        if key not in self.tasks:
+            self.tasks[key] = asyncio.create_task(self.produce_stream(topic))
+
+    async def produce_stream(self, topic: str) -> None:
+        # A steady stream rather than a burst: a backlog that drains on its own
+        # would say nothing about whether scaling the consumers helped.
         producer = AIOKafkaProducer(bootstrap_servers=self.kafka, linger_ms=20)
         await producer.start()
+        loop = asyncio.get_running_loop()
+        next_at = loop.time()
         try:
-            for i in range(count):
-                await producer.send(topic, json.dumps({"burst": i}).encode())
-            await producer.flush()
+            while True:
+                r = self.produce.get(topic, 0)
+                if r <= 0:
+                    await asyncio.sleep(0.5)
+                    next_at = loop.time()
+                    continue
+                # Batches of 10 keep the sleep granularity sane at high rates.
+                next_at += 10 / r
+                await asyncio.sleep(max(0, next_at - loop.time()))
+                for _ in range(10):
+                    await producer.send(topic, b'{"extra": true}')
+                PRODUCED.labels(topic).inc(10)
         finally:
             await producer.stop()
 
@@ -113,10 +134,10 @@ def create_app() -> FastAPI:
         load.set_extra(str(body["target"]), float(body["rate"]))
         return load.extra
 
-    @app.post("/burst")
-    async def burst(body: dict[str, Any]) -> dict[str, str]:
-        await load.burst(str(body["topic"]), int(body["count"]))
-        return {"status": "sent"}
+    @app.post("/produce")
+    async def produce(body: dict[str, Any]) -> dict[str, float]:
+        load.set_produce(str(body["topic"]), float(body["rate"]))
+        return load.produce
 
     return app
 

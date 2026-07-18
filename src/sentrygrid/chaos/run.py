@@ -1,0 +1,161 @@
+"""Run the incident plan: one fault at a time, each judged, then reset.
+
+Runs inside the cluster, so a laptop that sleeps or drops its connection
+cannot lose an injection. Each incident is printed as one JSON line the moment
+it is decided.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import sys
+import threading
+import time
+from dataclasses import asdict
+from typing import Any
+
+import httpx
+from kubernetes import config as kubeconfig
+
+from sentrygrid.chaos.faults import Fault, build
+from sentrygrid.chaos.inject import Injector
+from sentrygrid.chaos.judge import Judge
+
+EXIT_BASELINE = 3
+
+
+def emit(row: dict[str, Any]) -> None:
+    print(json.dumps(row), flush=True)
+
+
+def note(msg: str) -> None:
+    print(json.dumps({"note": msg, "at": time.time()}), file=sys.stderr, flush=True)
+
+
+def wait_healthy(judge: Judge, stable: float, timeout: float) -> bool:
+    start = time.time()
+    since: float | None = None
+    while time.time() - start < timeout:
+        if judge.breaches():
+            since = None
+        elif since is None:
+            since = time.time()
+        elif time.time() - since >= stable:
+            return True
+        time.sleep(5)
+    return False
+
+
+def controller_state(url: str) -> dict[str, Any]:
+    if not url:
+        return {"incidents": [], "actions": []}
+    try:
+        r = httpx.get(f"{url}/state", timeout=10)
+        r.raise_for_status()
+        state: dict[str, Any] = r.json()
+        return state
+    except httpx.HTTPError as e:
+        note(f"controller state unavailable: {e}")
+        return {"incidents": [], "actions": []}
+
+
+def judge_one(
+    f: Fault, inj: Injector, judge: Judge, args: argparse.Namespace, rng: random.Random
+) -> dict[str, Any]:
+    t0 = time.time()
+    what = inj.inject(f, rng)
+    landed_at: float | None = None
+    healthy_since: float | None = None
+    recovered_at: float | None = None
+    first_breaches: list[str] = []
+    while time.time() - t0 < args.deadline:
+        time.sleep(5)
+        b = judge.breaches()
+        now = time.time()
+        if b and landed_at is None:
+            landed_at, first_breaches = now, b
+        if b:
+            healthy_since = None
+        elif landed_at is not None:
+            healthy_since = healthy_since or now
+            if now - healthy_since >= args.stable:
+                recovered_at = healthy_since
+                break
+        if landed_at is None and now - t0 > args.land_within:
+            break
+    end = time.time()
+    state = controller_state(args.controller)
+    actions = [a for a in state["actions"] if t0 <= float(a["at"]) <= end]
+    diagnosed = [
+        {k: i[k] for k in ("key", "service", "klass", "opened", "classes")}
+        for i in state["incidents"]
+        if t0 - 5 <= float(i["opened"]) <= end
+    ]
+    classified = any(d["service"] == f.service and f.klass in d["classes"] for d in diagnosed)
+    destructive = judge.destructive(f, actions, t0, end, harness=set())
+    cleanup = inj.cleanup(f)
+    return {
+        **asdict(f),
+        "injected": what,
+        "injected_at": t0,
+        "landed": landed_at is not None,
+        "landed_s": None if landed_at is None else round(landed_at - t0, 1),
+        "first_breaches": first_breaches,
+        "recovered": recovered_at is not None,
+        "recovery_s": None if recovered_at is None else round(recovered_at - t0, 1),
+        "deadline_s": args.deadline,
+        "classified": classified,
+        "diagnosed": diagnosed,
+        "actions": actions,
+        "destructive": destructive,
+        "cleanup": cleanup,
+        "guards": state.get("guards"),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="sentrygrid-chaos")
+    p.add_argument("--namespace", default="shop")
+    p.add_argument(
+        "--prometheus", default="http://kube-prometheus-stack-prometheus.monitoring:9090"
+    )
+    p.add_argument("--controller", default="http://controller.sentrygrid")
+    p.add_argument("--argocd-app", default="shop")
+    p.add_argument("--seed", type=int, default=7)
+    p.add_argument("--per-class", type=int, default=15)
+    p.add_argument("--only", default="", help="comma-separated fault ids or classes")
+    p.add_argument("--deadline", type=float, default=480)
+    p.add_argument("--stable", type=float, default=60)
+    p.add_argument("--land-within", type=float, default=240)
+    p.add_argument("--spike-rate", type=float, default=150)
+    p.add_argument("--backlog-rate", type=float, default=400)
+    args = p.parse_args(argv)
+
+    kubeconfig.load_incluster_config()  # type: ignore[no-untyped-call]
+    faults = build(args.seed, args.per_class)
+    if args.only:
+        keep = set(args.only.split(","))
+        faults = [f for f in faults if str(f.id) in keep or f.klass in keep or f.mechanism in keep]
+    inj = Injector(args.namespace, args.argocd_app, args.spike_rate, args.backlog_rate)
+    judge = Judge(args.namespace, args.prometheus)
+    stop = threading.Event()
+    threading.Thread(target=judge.run_sampler, args=(stop,), daemon=True).start()
+    inj.snapshot()
+    rng = random.Random(args.seed)
+    note(f"run of {len(faults)} faults, args {vars(args)}")
+    for f in faults:
+        if not wait_healthy(judge, args.stable, 600):
+            note(f"shop not healthy before fault {f.id}: {judge.breaches()}")
+            emit({"stop": "baseline unhealthy", "before": f.id, "breaches": judge.breaches()})
+            return EXIT_BASELINE
+        note(f"fault {f.id} {f.klass} {f.service} {f.mechanism}")
+        emit(judge_one(f, inj, judge, args, rng))
+    stop.set()
+    emit({"done": len(faults)})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
