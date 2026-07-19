@@ -8,7 +8,7 @@ NOW = 1000.0
 
 
 def sig(service: str, kind: SignalKind, **kw: object) -> Signal:
-    return Signal(at=kw.pop("at", NOW - 30), service=service, kind=kind, **kw)  # type: ignore[arg-type]
+    return Signal(at=kw.pop("at", NOW - 10), service=service, kind=kind, **kw)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -93,6 +93,12 @@ def test_incidents_are_filed_against_the_cause(
 
 def test_signals_older_than_the_window_are_ignored() -> None:
     assert diagnose([sig("search", K.SATURATION, at=NOW - 600)], NOW) == []
+
+
+def test_a_symptom_that_has_stopped_opens_nothing_even_inside_the_window() -> None:
+    # Acting on a symptom that is over is how a reset cluster gets scaled
+    # back up for an incident that already ended.
+    assert diagnose([sig("ledger-worker", K.LAG, at=NOW - 90)], NOW) == []
 
 
 def test_a_release_with_no_symptom_opens_nothing() -> None:
