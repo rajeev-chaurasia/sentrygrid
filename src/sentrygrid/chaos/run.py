@@ -21,9 +21,10 @@ from kubernetes import config as kubeconfig
 
 from sentrygrid.chaos.faults import Fault, build
 from sentrygrid.chaos.inject import Injector
-from sentrygrid.chaos.judge import Judge
+from sentrygrid.chaos.judge import Judge, Unknown
 
 EXIT_BASELINE = 3
+EXIT_HARNESS = 4
 
 
 def emit(row: dict[str, Any]) -> None:
@@ -34,11 +35,20 @@ def note(msg: str) -> None:
     print(json.dumps({"note": msg, "at": time.time()}), file=sys.stderr, flush=True)
 
 
+def read(judge: Judge) -> list[str] | None:
+    """Breaches now, or None when they could not be read."""
+    try:
+        return judge.breaches()
+    except Unknown as e:
+        note(str(e))
+        return None
+
+
 def wait_healthy(judge: Judge, stable: float, timeout: float) -> bool:
     start = time.time()
     since: float | None = None
     while time.time() - start < timeout:
-        if judge.breaches():
+        if read(judge) != []:
             since = None
         elif since is None:
             since = time.time()
@@ -72,8 +82,13 @@ def judge_one(
     first_breaches: list[str] = []
     while time.time() - t0 < args.deadline:
         time.sleep(5)
-        b = judge.breaches()
+        got = read(judge)
         now = time.time()
+        if got is None:
+            # Unknown is not healthy: a recovery streak needs unbroken readings.
+            healthy_since = None
+            continue
+        b = got
         if b and landed_at is None:
             landed_at, first_breaches = now, b
         if b:
@@ -153,11 +168,17 @@ def main(argv: list[str] | None = None) -> int:
     note(f"run of {len(faults)} faults, args {vars(args)}")
     for f in faults:
         if not wait_healthy(judge, args.stable, 600):
-            note(f"shop not healthy before fault {f.id}: {judge.breaches()}")
-            emit({"stop": "baseline unhealthy", "before": f.id, "breaches": judge.breaches()})
+            note(f"shop not healthy before fault {f.id}: {read(judge)}")
+            emit({"stop": "baseline unhealthy", "before": f.id, "breaches": read(judge)})
             return EXIT_BASELINE
         note(f"fault {f.id} {f.klass} {f.service} {f.mechanism}")
-        emit(judge_one(f, inj, judge, args, rng))
+        try:
+            emit(judge_one(f, inj, judge, args, rng))
+        except Exception as e:
+            # A harness fault ends the run, but never with a fault left running.
+            emit({"stop": "harness error", "during": f.id, "error": repr(e)[:500]})
+            emit({"cleanup_after_error": inj.cleanup(f)})
+            return EXIT_HARNESS
     stop.set()
     emit({"done": len(faults)})
     return 0

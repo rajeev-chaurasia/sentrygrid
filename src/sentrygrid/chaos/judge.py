@@ -45,6 +45,10 @@ HEALTH_QUERIES = {
 SETTLE_AFTER_ACTION_S = 30.0
 
 
+class Unknown(Exception):
+    """Health could not be read; never to be taken as healthy."""
+
+
 @dataclass
 class Sample:
     at: float
@@ -60,7 +64,7 @@ class Judge:
     samples: list[Sample] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        self.http = httpx.Client(timeout=10)
+        self.http = httpx.Client(timeout=20)
         self.apps = client.AppsV1Api()
         self.core = client.CoreV1Api()
         self.policy = client.PolicyV1Api()
@@ -72,14 +76,24 @@ class Judge:
             for b in items(self.policy.list_namespaced_pod_disruption_budget(self.namespace))
         }
 
+    def query(self, q: str) -> list[dict[str, Any]]:
+        last: Exception | None = None
+        for attempt in range(3):
+            try:
+                r = self.http.get(f"{self.prometheus}/api/v1/query", params={"query": q})
+                r.raise_for_status()
+                rows: list[dict[str, Any]] = r.json()["data"]["result"]
+                return rows
+            except httpx.HTTPError as e:
+                last = e
+                time.sleep(2 * (attempt + 1))
+        raise Unknown(f"Prometheus did not answer: {last}")
+
     def breaches(self) -> list[str]:
+        """Every SLO breach now. Raises Unknown when health cannot be read."""
         out = []
         for name, q in HEALTH_QUERIES.items():
-            r = self.http.get(
-                f"{self.prometheus}/api/v1/query", params={"query": q % {"ns": self.namespace}}
-            )
-            r.raise_for_status()
-            for row in r.json()["data"]["result"]:
+            for row in self.query(q % {"ns": self.namespace}):
                 m = row["metric"]
                 out.append(f"{name} {m.get('app') or m.get('pod', '')}")
         return sorted(out)
