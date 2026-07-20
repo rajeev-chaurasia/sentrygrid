@@ -66,6 +66,7 @@ class Controller:
         self.actions: list[dict[str, Any]] = []
         self.healthy: dict[str, str] = {}
         self.quiet_since: dict[str, float] = {}
+        self.running: dict[str, str] = {}
         self.held: set[str] = set()
         self.lock = threading.Lock()
 
@@ -74,6 +75,7 @@ class Controller:
         # now is the release to fall back to.
         for name, w in self.sources.view(now, {}).workloads.items():
             self.healthy[name] = w.release
+            self.running[name] = w.release
             self.quiet_since[name] = now
 
     def cycle(self, now: float) -> None:
@@ -140,6 +142,11 @@ class Controller:
     def update_healthy(self, view: Any, current: list[Incident], now: float) -> None:
         troubled = {i.service for i in current if i.klass != IncidentClass.UNKNOWN}
         for name, w in view.workloads.items():
+            # The clock starts when a release starts: a service that was quiet
+            # before a release says nothing about the release.
+            if w.release != self.running.get(name):
+                self.running[name] = w.release
+                self.quiet_since[name] = now
             if name in troubled or w.ready < w.replicas:
                 self.quiet_since[name] = now
             elif now - self.quiet_since.get(name, now) >= HEALTHY_AFTER_S:
