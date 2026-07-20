@@ -41,6 +41,13 @@ spec:
             httpGet: {path: /readyz, port: http}
             periodSeconds: 5
             timeoutSeconds: 3
+          # Liveness starts only once the process has answered once; a slow
+          # start on a busy node is not a hung process.
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 24
           livenessProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 10
