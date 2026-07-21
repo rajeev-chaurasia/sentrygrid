@@ -43,6 +43,16 @@ HEALTH_QUERIES = {
     "stuck": " or ".join(f"({q})" for q in STUCK_QUERIES),
 }
 SETTLE_AFTER_ACTION_S = 30.0
+RESTART_WINDOW_S = 60.0
+
+
+def pod_state(p: dict[str, Any]) -> tuple[str, int, bool]:
+    statuses = p.get("status", {}).get("containerStatuses", [])
+    restarts = sum(int(c.get("restartCount", 0)) for c in statuses)
+    backoff = any(
+        c.get("state", {}).get("waiting", {}).get("reason") == "CrashLoopBackOff" for c in statuses
+    )
+    return label(p, "app"), restarts, backoff
 
 
 class Unknown(Exception):
@@ -55,6 +65,8 @@ class Sample:
     replicas: dict[str, int]
     ready: dict[str, int]
     stateful_pods: dict[str, set[str]]
+    # pod -> (app, total container restarts, waiting in back-off)
+    pods: dict[str, tuple[str, int, bool]] = field(default_factory=dict)
 
 
 @dataclass
@@ -96,7 +108,30 @@ class Judge:
             for row in self.query(q % {"ns": self.namespace}):
                 m = row["metric"]
                 out.append(f"{name} {m.get('app') or m.get('pod', '')}")
-        return sorted(out)
+        out += self.restarting(time.time())
+        return sorted(set(out))
+
+    def restarting(self, now: float) -> list[str]:
+        """Pods in back-off now, or that restarted within the last minute.
+
+        Read from the judge's own samples of the API server: the metric for
+        this reaches Prometheus late enough that a pod can crash, be evicted
+        and be replaced in between.
+        """
+        recent = self.window(now - RESTART_WINDOW_S, now)
+        if not recent:
+            return []
+        first, last = recent[0].pods, recent[-1].pods
+        out = []
+        for pod, (app, restarts, backoff) in last.items():
+            if backoff or restarts > first.get(pod, (app, restarts, False))[1]:
+                out.append(f"restarting {app}")
+        # A pod that restarted and was then removed still restarted.
+        for s in recent[1:]:
+            for pod, (app, restarts, _) in s.pods.items():
+                if restarts > first.get(pod, (app, restarts, False))[1]:
+                    out.append(f"restarting {app}")
+        return sorted(set(out))
 
     def sample(self) -> None:
         deps = items(self.apps.list_namespaced_deployment(self.namespace))
@@ -116,6 +151,7 @@ class Judge:
                 }
                 for app in STATEFUL
             },
+            pods={p["metadata"]["name"]: pod_state(p) for p in pods},
         )
         with self.lock:
             self.samples.append(s)

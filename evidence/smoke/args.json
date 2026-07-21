@@ -1,1 +1,1 @@
-["sentrygrid.chaos.run","--first-of-each","--deadline","480","--spike-rate","100","--backlog-rate","200"]
+["sentrygrid.chaos.run","--first-of-each","--deadline","480","--spike-rate","100","--backlog-rate","400"]
