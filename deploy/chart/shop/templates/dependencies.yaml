@@ -116,7 +116,7 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: [sentrygrid.demo.loadgen]
-          env: [{name: RATES, value: {{ .Values.loadgen.rates | quote }}}]
+          env: [{name: RATES, value: {{ .Values.loadgen.rates | toJson | quote }}}]
           ports: [{name: http, containerPort: 8080}]
           resources: {requests: {cpu: "1", memory: 256Mi}, limits: {memory: 512Mi}}
 ---

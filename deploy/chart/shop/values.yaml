@@ -43,7 +43,9 @@ canary: {}
 
 loadgen:
   enabled: true
-  rates: '{"browse": 20, "cart": 10, "checkout": 5, "account": 5}'
+  # Requests per second into each gateway route. One number per route, so an
+  # Argo CD parameter can change one without quoting JSON through Helm.
+  rates: {browse: 20, cart: 10, checkout: 5, account: 5}
 
 otlpEndpoint: http://otel-collector-opentelemetry-collector.monitoring:4318
 
