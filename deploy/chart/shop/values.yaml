@@ -20,7 +20,9 @@ defaults:
   memory: 256Mi
 
 services:
-  gateway: {}
+  # Every request passes through the gateway, so it gets the CPU to forward
+  # all of them without its probes going unanswered.
+  gateway: {cpu: "1"}
   catalog: {}
   search: {}
   pricing: {}
