@@ -50,7 +50,8 @@ spec:
             - {name: POSTGRES_DB, value: demo}
           args: ["-c", "max_connections=200"]
           ports: [{containerPort: 5432}]
-          readinessProbe: {exec: {command: [pg_isready, -U, demo]}, periodSeconds: 5}
+          # A checkpoint on a busy node can hold pg_isready past one second.
+          readinessProbe: {exec: {command: [pg_isready, -U, demo]}, periodSeconds: 5, timeoutSeconds: 5}
           resources: {requests: {cpu: 250m, memory: 256Mi}, limits: {memory: 512Mi}}
           volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
       volumes: [{name: data, emptyDir: {}}]
