@@ -167,3 +167,11 @@ def test_a_blamed_service_with_no_stuck_replica_is_held_not_restarted() -> None:
     view = View(NOW, {"cart": workload("cart")})
     [a] = plan(incident("cart", IncidentClass.DEPENDENCY), view)
     assert a.kind == ActionKind.HOLD
+
+
+def test_many_incidents_at_once_hold_every_action() -> None:
+    view = View(NOW, {"pricing": workload()}, open_incidents=4)
+    stuck = Signal(NOW, "pricing", SignalKind.STUCK, pod="pricing-a")
+    [a] = plan(incident("pricing", IncidentClass.DEPENDENCY, stuck), view)
+    v = Guard().check(a, view)
+    assert not v.allowed and "cluster-wide" in v.reason

@@ -13,7 +13,7 @@ import logging
 import sys
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -81,8 +81,9 @@ class Controller:
     def cycle(self, now: float) -> None:
         fresh = self.sources.collect(now, WINDOW_S, self.healthy)
         self.signals = [s for s in self.signals if now - s.at <= KEEP_SIGNALS_S] + fresh
-        view = self.sources.view(now, self.healthy)
         current = diagnose(self.signals, now)
+        known = sum(1 for i in current if i.klass != IncidentClass.UNKNOWN)
+        view = replace(self.sources.view(now, self.healthy), open_incidents=known)
         with self.lock:
             self.track(current, now)
             for incident in current:

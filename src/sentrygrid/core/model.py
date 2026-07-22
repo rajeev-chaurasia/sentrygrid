@@ -82,6 +82,8 @@ class View:
 
     now: float
     workloads: dict[str, Workload] = field(default_factory=dict)
+    # Incidents of a known class open at the same moment.
+    open_incidents: int = 0
 
 
 class ActionKind(StrEnum):

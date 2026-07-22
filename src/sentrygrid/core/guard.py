@@ -27,6 +27,9 @@ class Limits:
     budget_per_incident: int = 4
     max_replicas: int = 6
     partitions: int = 6
+    # Past this many incidents at once, the trouble is wider than any one
+    # service, and fixing services one by one is guessing.
+    max_concurrent_incidents: int = 3
 
 
 @dataclass
@@ -42,6 +45,10 @@ class Guard:
 
         if action.kind == ActionKind.HOLD:
             return Verdict(action, True)
+        if view.open_incidents > self.limits.max_concurrent_incidents:
+            return deny(
+                f"{view.open_incidents} incidents at once: a cluster-wide problem, held for a human"
+            )
         w = view.workloads.get(action.service)
         if w is None:
             return deny("not a managed workload")
