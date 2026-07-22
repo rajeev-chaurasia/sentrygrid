@@ -9,16 +9,25 @@ from __future__ import annotations
 
 import contextlib
 import random
+import socket
+import time
 from typing import Any
 
 import httpx
+import psycopg
 from kubernetes import client
-from kubernetes.stream import stream
 
 from sentrygrid.chaos.faults import Fault
 from sentrygrid.collect import INFRA, items
 
 LOADGEN = "http://loadgen.{ns}"
+PG_DSN = "postgresql://demo:demo@postgres.{ns}:5432/demo"
+
+
+class NotLanded(Exception):
+    """The fault was started but the system shows no sign of it."""
+
+
 # Long enough to outlast any incident deadline, so a fault never ends by itself
 # while it is being judged.
 HOLD_S = 900
@@ -38,6 +47,15 @@ class Injector:
         self.http = httpx.Client(timeout=15)
         self.baseline_replicas: dict[str, int] = {}
         self.touched_pod = ""
+        self.pg: psycopg.Connection[Any] | None = None
+
+    def redis_answers(self) -> bool:
+        try:
+            with socket.create_connection((f"redis.{self.ns}", 6379), timeout=2) as s:
+                s.sendall(b"PING\r\n")
+                return s.recv(16).startswith(b"+PONG")
+        except OSError:
+            return False
 
     def replicas(self) -> dict[str, int]:
         return {
@@ -64,19 +82,6 @@ class Injector:
     def loadgen(self, path: str, body: dict[str, Any]) -> None:
         self.http.post(f"{LOADGEN.format(ns=self.ns)}{path}", json=body).raise_for_status()
 
-    def exec(self, pod: str, command: str) -> str:
-        out: str = stream(
-            self.core.connect_get_namespaced_pod_exec,
-            pod,
-            self.ns,
-            command=["sh", "-c", command],
-            stderr=True,
-            stdin=False,
-            stdout=True,
-            tty=False,
-        )
-        return out
-
     def application(self) -> dict[str, Any]:
         app = self.custom.get_namespaced_custom_object(
             "argoproj.io", "v1alpha1", "argocd", "applications", self.app
@@ -95,22 +100,34 @@ class Injector:
             return f"{self.backlog_rate:g} extra messages/s on {f.params['topic']}"
         if m in ("hang_pod", "corrupt_state"):
             self.touched_pod = rng.choice(self.pods(f.service))
+            ip = self.pod_ip(self.touched_pod)
             body = {"hang": True} if m == "hang_pod" else {"corrupt_state": True}
             # corrupt_state exits the process right after answering.
             with contextlib.suppress(httpx.HTTPError):
-                self.http.post(
-                    f"http://{self.pod_ip(self.touched_pod)}:8080/admin/fault", json=body
-                )
+                self.http.post(f"http://{ip}:8080/admin/fault", json=body)
+            if m == "hang_pod":
+                try:
+                    self.http.post(f"http://{ip}:8080/work", content=b"{}", timeout=3)
+                    raise NotLanded(f"{self.touched_pod} still finishes requests")
+                except httpx.TimeoutException:
+                    pass
             return f"{m} on {self.touched_pod}"
         if m == "redis_sleep":
             self.touched_pod = self.pods("redis")[0]
-            self.exec(self.touched_pod, f"(redis-cli DEBUG SLEEP {HOLD_S} >/dev/null 2>&1 &)")
+            # Sent straight to Redis: it keeps sleeping after this client goes,
+            # which a command started inside an exec session does not survive.
+            with socket.create_connection((f"redis.{self.ns}", 6379), timeout=5) as s:
+                s.sendall(f"DEBUG SLEEP {HOLD_S}\r\n".encode())
+                time.sleep(1)
+            if self.redis_answers():
+                raise NotLanded("redis still answers after DEBUG SLEEP")
             return f"redis {self.touched_pod} blocked for {HOLD_S}s"
         if m == "postgres_lock":
-            pod = self.pods("postgres")[0]
-            sql = f"BEGIN; LOCK TABLE events IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep({HOLD_S});"
-            self.exec(pod, f"(psql -U demo -d demo -c '{sql}' >/dev/null 2>&1 &)")
-            return f"events table locked in {pod} for {HOLD_S}s"
+            # The lock lasts as long as this connection, which cleanup closes.
+            self.pg = psycopg.connect(PG_DSN.format(ns=self.ns), connect_timeout=10)
+            self.pg.execute("BEGIN")
+            self.pg.execute("LOCK TABLE events IN ACCESS EXCLUSIVE MODE")
+            return "events table locked by an open transaction"
         if m.startswith("bad_release_"):
             version = f"chaos-{f.id}"
             self.set_release(f.service, {"version": version, **f.params})
@@ -141,14 +158,10 @@ class Injector:
                 self.core.delete_namespaced_pod(self.touched_pod, self.ns)
                 done.append(f"deleted {self.touched_pod}")
         elif m == "postgres_lock":
-            out = self.exec(
-                self.pods("postgres")[0],
-                'psql -U demo -d demo -tAc "SELECT count(pg_terminate_backend(pid)) FROM '
-                f"pg_stat_activity WHERE query LIKE '%pg_sleep({HOLD_S})%' "
-                'AND pid <> pg_backend_pid()"',
-            )
-            if out.strip() not in ("", "0"):
-                done.append("ended the locking session")
+            if self.pg is not None:
+                self.pg.close()
+                self.pg = None
+                done.append("ended the locking transaction")
         elif m.startswith("bad_release_"):
             params = self.application()["spec"]["source"].get("helm", {}).get("parameters", [])
             if any(str(p["name"]).startswith(f"release.{f.service}.") for p in params or []):

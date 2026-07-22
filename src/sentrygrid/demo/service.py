@@ -122,7 +122,12 @@ class Runtime:
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
         self.hang = asyncio.Event()
-        self.http = httpx.AsyncClient(timeout=TIMEOUT_S)
+        # A connection per call, so kube-proxy spreads calls over every replica.
+        # Kept-alive connections stick to whichever replica they first reached,
+        # and a wedged replica would then see almost no traffic at all.
+        self.http = httpx.AsyncClient(
+            timeout=TIMEOUT_S, limits=httpx.Limits(max_keepalive_connections=0)
+        )
         self.redis: aioredis.Redis | None = None
         self.pg: psycopg_pool.AsyncConnectionPool | None = None
         self.producer: AIOKafkaProducer | None = None

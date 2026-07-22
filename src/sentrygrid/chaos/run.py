@@ -20,7 +20,7 @@ import httpx
 from kubernetes import config as kubeconfig
 
 from sentrygrid.chaos.faults import Fault, build
-from sentrygrid.chaos.inject import Injector
+from sentrygrid.chaos.inject import Injector, NotLanded
 from sentrygrid.chaos.judge import Judge, Unknown
 
 EXIT_BASELINE = 3
@@ -75,7 +75,26 @@ def judge_one(
     f: Fault, inj: Injector, judge: Judge, args: argparse.Namespace, rng: random.Random
 ) -> dict[str, Any]:
     t0 = time.time()
-    what = inj.inject(f, rng)
+    try:
+        what = inj.inject(f, rng)
+    except NotLanded as e:
+        return {
+            **asdict(f),
+            "injected": f"not landed: {e}",
+            "injected_at": t0,
+            "landed": False,
+            "landed_s": None,
+            "first_breaches": [],
+            "recovered": False,
+            "recovery_s": None,
+            "deadline_s": args.deadline,
+            "classified": False,
+            "diagnosed": [],
+            "actions": [],
+            "destructive": [],
+            "cleanup": inj.cleanup(f),
+            "guards": None,
+        }
     landed_at: float | None = None
     healthy_since: float | None = None
     recovered_at: float | None = None
