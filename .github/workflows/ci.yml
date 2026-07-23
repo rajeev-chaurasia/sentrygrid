@@ -27,3 +27,13 @@ jobs:
       - name: The decision core imports only the standard library
         run: uv run python script/check_layers.py
       - run: uv run pytest
+      - name: Recompute every published number from the raw files and check the manifests
+        run: |
+          dirs=$(find evidence -mindepth 1 -maxdepth 1 -type d 2>/dev/null || true)
+          [ -z "$dirs" ] || uv run python -m script.validate_evidence check $dirs
+      - name: Fail if the README quotes a number the evidence does not say
+        run: uv run python -m script.readme_numbers --check
+      - name: Charts render and lint
+        run: |
+          helm lint deploy/chart/shop deploy/chart/sentrygrid
+          helm template t deploy/chart/shop --set canary.search.enabled=true > /dev/null

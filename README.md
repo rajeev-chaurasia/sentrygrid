@@ -1,3 +1,124 @@
 # SentryGrid
 
-A reliability controller for Kubernetes services.
+A reliability controller for services on Kubernetes. SentryGrid reads
+Kubernetes events, Prometheus SLOs, OpenTelemetry traces and Argo CD release
+history, works out which service an incident actually started in and what
+kind of incident it is, and applies a bounded fix: scale out, evict a bad
+replica, restart a hung cache, or roll back a release. Releases also go out as
+canaries that a gate compares against stable before they are promoted.
+
+## What it does
+
+- **Finds the cause, not the loudest symptom.** A failure shows up wherever
+  users feel it, usually upstream. Traces say which downstream each failing
+  call was waiting on, so SentryGrid follows that blame to where it stops and
+  files the incident there.
+- **Classifies it.** Saturation (CPU at its limit, consumers behind their
+  topic), dependency (callers failing on a downstream, a wedged replica),
+  crash loop, or rollout (trouble that started with a new release).
+- **Plans the obvious fix, then bounds it.** The planner proposes; a separate
+  guard decides. Cooldowns per service and action, a retry budget per
+  incident, one action at a time per service, never below a
+  PodDisruptionBudget, never scaling down or to zero, never restarting a
+  stateful dependency, rollback only to the last release that ran healthy,
+  and every action held while more than three incidents are open at once.
+- **Has no delete rights.** Pods are removed through the Eviction API, so
+  the API server checks the PodDisruptionBudget a second time; nothing else
+  can be removed at all.
+- **Qualifies releases.** A canary runs beside stable and is compared on
+  availability, p99 latency, Kafka lag and CPU per request before it is
+  promoted.
+
+## Results
+
+The test bed is twelve services (HTTP services, three Kafka workers, Redis
+and Postgres behind them) under steady load. A fault injector running inside
+the cluster starts each incident from a fixed seed, and a judge outside the
+controller decides recovery from the SLOs and checks every action against
+its own timeline of the cluster. Runs marked as having guards or the gate
+switched off are the same workload without that mechanism, for comparison.
+
+<!-- results:start -->
+| Run | Result |
+|---|---|
+
+Rendered by `uv run python -m script.readme_numbers` from `evidence/*/summary.json`; CI fails if this table and the evidence disagree.
+<!-- results:end -->
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph SIG[signals]
+        K8S[Kubernetes events<br/>and pod status]
+        PROM[Prometheus SLOs]
+        TEMPO[Tempo traces]
+        ARGO[Argo CD history]
+    end
+    subgraph SG[sentrygrid controller]
+        C[collect] --> D[diagnose<br/>blame to the cause, classify]
+        D --> P[plan]
+        P --> G{guard}
+    end
+    SIG --> C
+    G -->|allowed| A[act: scale, evict,<br/>restart, roll back]
+    G -->|refused| L[logged with its reason]
+    A --> SHOP[the shop: 12 services,<br/>Kafka, Redis, Postgres]
+    A -->|rollback| ARGO
+
+    classDef sig fill:#e8f1fb,stroke:#3b78c3,color:#0b2545
+    classDef core fill:#e9f7ef,stroke:#2e8b57,color:#0b3d20
+    classDef act fill:#fff4e0,stroke:#d08a00,color:#4a3000
+    classDef shop fill:#f2ecfb,stroke:#7a4fc2,color:#2b1452
+    class K8S,PROM,TEMPO,ARGO sig
+    class C,D,P,G core
+    class A,L act
+    class SHOP shop
+    style SIG fill:#f4f8fd,stroke:#3b78c3
+    style SG fill:#f5fbf7,stroke:#2e8b57
+```
+
+### Following the blame
+
+```mermaid
+flowchart LR
+    GW[gateway<br/>p99 high] -->|calls failing| CAT[catalog<br/>availability low]
+    CAT -->|calls failing| PR[pricing]
+    PR -->|calls timing out| R[(redis)]
+    R -.->|no further blame| X[incident filed on redis:<br/>dependency, restart it]
+
+    classDef sym fill:#fde9ec,stroke:#c2405a,color:#4a0f1c
+    classDef cause fill:#fff4e0,stroke:#d08a00,color:#4a3000
+    class GW,CAT,PR sym
+    class R,X cause
+```
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `src/sentrygrid/core` | Diagnosis, planning, guards and the release gate: plain functions over plain data, standard library only (checked in CI) |
+| `src/sentrygrid/collect.py`, `act.py`, `controller.py` | Reading the cluster, acting on it, and the loop between |
+| `src/sentrygrid/qualify.py` | Canary releases through Argo CD, judged by the gate |
+| `src/sentrygrid/runbook.py` | A scripted on-call runbook, the baseline for recovery time |
+| `src/sentrygrid/chaos` | The fault plan, the injector and the judge |
+| `src/sentrygrid/demo` | The twelve demo services and the load generator |
+| `deploy/` | Helm charts, the Argo CD Application, monitoring values, Terraform for GKE |
+| `evidence/` | Raw results, summaries and manifests |
+
+## Running it
+
+Locally on kind:
+
+```bash
+./script/kind_up.sh
+kubectl apply -f deploy/argocd/shop.yaml
+helm upgrade --install sentrygrid deploy/chart/sentrygrid -n sentrygrid --create-namespace
+```
+
+Checks:
+
+```bash
+uv sync --all-groups
+uv run ruff check . && uv run mypy && uv run pytest
+```
