@@ -51,7 +51,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: {name: controller, labels: {app: sentrygrid}}
 spec:
-  replicas: 1
+  replicas: {{ .Values.controllerReplicas }}
   strategy: {type: Recreate}
   selector: {matchLabels: {app: sentrygrid}}
   template:

@@ -1,0 +1,7 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, "${_REGISTRY}/sentrygrid:${_VERSION}", .]
+images: ["${_REGISTRY}/sentrygrid:${_VERSION}"]
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8

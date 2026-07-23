@@ -1,0 +1,9 @@
+# On GKE each part of the shop has its own pool: the services on one, their
+# dependencies and the load generator on another, so a saturated service
+# cannot starve what it calls or what calls it.
+image:
+  pullPolicy: IfNotPresent
+nodeSelector: {sentrygrid.dev/pool: shop}
+tolerations: [{key: sentrygrid.dev/shop, operator: Equal, value: "true", effect: NoSchedule}]
+dependencyNodeSelector: {sentrygrid.dev/pool: deps}
+dependencyTolerations: [{key: sentrygrid.dev/deps, operator: Equal, value: "true", effect: NoSchedule}]

@@ -14,3 +14,9 @@ interval: 10
 guards: true
 nodeSelector: {}
 tolerations: []
+# The scripted-runbook baseline, run in place of the controller for the
+# recovery-time comparison. It has the rights an on-call engineer running
+# that runbook would use, which the controller deliberately does not.
+runbook:
+  enabled: false
+controllerReplicas: 1

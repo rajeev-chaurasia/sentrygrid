@@ -13,3 +13,8 @@ coverage.xml
 
 # Scratch output of local runs; committed results live in evidence/.
 /var/
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+.terraform.lock.hcl

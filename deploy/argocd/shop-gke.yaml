@@ -1,0 +1,28 @@
+# The same Application as on kind, with the GKE pools and the image from
+# Artifact Registry. script/gke_up.sh fills in the image.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rajeev-chaurasia/sentrygrid
+    targetRevision: main
+    path: deploy/chart/shop
+    helm:
+      valueFiles: [values-gke.yaml]
+      parameters:
+        - {name: image.repository, value: REPLACED_BY_SCRIPT}
+        - {name: image.tag, value: REPLACED_BY_SCRIPT}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true]
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]

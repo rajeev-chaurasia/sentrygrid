@@ -1,0 +1,60 @@
+{{- if .Values.runbook.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: runbook}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: runbook, namespace: {{ .Values.target }}}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, delete]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, patch]
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: runbook, namespace: {{ .Values.target }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: runbook}
+subjects: [{kind: ServiceAccount, name: runbook, namespace: {{ .Release.Namespace }}}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: runbook-rollback, namespace: {{ .Values.argocd.namespace }}}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    resourceNames: [{{ .Values.argocd.application }}]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: runbook-rollback, namespace: {{ .Values.argocd.namespace }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: runbook-rollback}
+subjects: [{kind: ServiceAccount, name: runbook, namespace: {{ .Release.Namespace }}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: runbook, labels: {app: runbook}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: runbook}}
+  template:
+    metadata: {labels: {app: runbook}}
+    spec:
+      serviceAccountName: runbook
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: runbook
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [sentrygrid.runbook, --namespace={{ .Values.target }}, --prometheus={{ .Values.prometheus }}]
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {memory: 256Mi}}
+{{- end }}
