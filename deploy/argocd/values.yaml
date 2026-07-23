@@ -7,3 +7,11 @@ configs:
     # Releases and rollbacks change the Application; Argo CD should apply
     # those changes within seconds rather than at its default poll interval.
     timeout.reconciliation: 30s
+# The repo server renders the chart on every reconcile; on a busy node its
+# health check can take longer than the default second.
+repoServer:
+  livenessProbe: {timeoutSeconds: 5, failureThreshold: 5}
+  readinessProbe: {timeoutSeconds: 5}
+server:
+  livenessProbe: {timeoutSeconds: 5, failureThreshold: 5}
+  readinessProbe: {timeoutSeconds: 5}
