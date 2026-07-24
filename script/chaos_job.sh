@@ -9,7 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 NAME=$1 IMAGE=$2
 shift 2
-OUT=evidence/$NAME
+# Smoke runs check the harness, not the system, so they never go in evidence/.
+case "$NAME" in smoke*) OUT=var/runs/$NAME ;; *) OUT=evidence/$NAME ;; esac
 mkdir -p "$OUT"
 kubectl apply -f deploy/chaos/rbac.yaml >/dev/null
 if ! kubectl -n chaos get job "$NAME" >/dev/null 2>&1; then
