@@ -24,9 +24,11 @@ variable "zone" {
   default = "us-central1-a"
 }
 
+# Room for every service at two replicas plus two services scaled out to six
+# at once, so a scale-up never waits on capacity.
 variable "shop_nodes" {
   type    = number
-  default = 4
+  default = 5
 }
 
 provider "google" {

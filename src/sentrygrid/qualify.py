@@ -185,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--soak", type=float, default=240)
     p.add_argument("--settle", type=float, default=120)
     p.add_argument("--only", default="")
+    p.add_argument("--first-of-each", action="store_true", help="smoke: one release per kind")
     p.add_argument("--blind", action="store_true", help="comparison run: promote everything")
     args = p.parse_args(argv)
     kubeconfig.load_incluster_config()  # type: ignore[no-untyped-call]
@@ -192,6 +193,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.only:
         keep = set(args.only.split(","))
         releases = [r for r in releases if str(r.id) in keep or r.kind in keep]
+    if args.first_of_each:
+        first: dict[str, Release] = {}
+        for r in releases:
+            first.setdefault(r.kind, r)
+        releases = sorted(first.values(), key=lambda r: r.id)
     d, prom = Driver(args.argocd_app), Prom(args.prometheus)
     print(json.dumps({"note": f"{len(releases)} releases, args {vars(args)}"}), file=sys.stderr)
     for r in releases:
