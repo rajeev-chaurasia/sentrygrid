@@ -18,7 +18,9 @@ import sys
 from collections import Counter
 from typing import Any
 
-RAW = ("incidents.jsonl", "releases.jsonl", "args.json")
+from script import audit_check
+
+RAW = ("incidents.jsonl", "releases.jsonl", "args.json", "audit.json")
 
 
 def rank(values: list[float], p: float) -> float | None:
@@ -99,7 +101,11 @@ def releases(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def summarize(d: str) -> dict[str, Any]:
     s: dict[str, Any] = {"phase": os.path.basename(os.path.normpath(d))}
     if os.path.exists(os.path.join(d, "incidents.jsonl")):
-        s["incidents"] = incidents(lines(os.path.join(d, "incidents.jsonl")))
+        rows = lines(os.path.join(d, "incidents.jsonl"))
+        s["incidents"] = incidents(rows)
+        if os.path.exists(os.path.join(d, "audit.json")):
+            with open(os.path.join(d, "audit.json"), encoding="utf-8") as f:
+                s["audit"] = audit_check.check(rows, json.load(f)["writes"])
     if os.path.exists(os.path.join(d, "releases.jsonl")):
         s["releases"] = releases(lines(os.path.join(d, "releases.jsonl")))
     if os.path.exists(os.path.join(d, "args.json")):

@@ -36,6 +36,13 @@ def incidents_row(s: dict[str, Any]) -> str:
         f"{k.replace('_', ' ')} {v['resolved']}/{v['landed']}" for k, v in i["by_class"].items()
     )
     cells.append(f"resolved by class: {per}")
+    if "audit" in s:
+        a = s["audit"]
+        extra = len(a["writes_no_judged_action_explains"])
+        cells.append(
+            f"the API server's audit log holds {a['controller_writes']} writes by the controller,"
+            f" {extra} of them outside any judged action"
+        )
     return "; ".join(cells)
 
 
