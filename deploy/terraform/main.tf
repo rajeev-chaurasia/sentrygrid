@@ -153,6 +153,12 @@ resource "google_container_node_pool" "shop" {
   cluster    = google_container_cluster.sentrygrid.id
   location   = var.zone
   node_count = var.shop_nodes
+  # Private: the project allows few external addresses, and these nodes only
+  # pull the shop's image from Artifact Registry, which private Google access
+  # reaches without one.
+  network_config {
+    enable_private_nodes = true
+  }
   node_config {
     machine_type    = "n2-standard-4"
     disk_size_gb    = 50
