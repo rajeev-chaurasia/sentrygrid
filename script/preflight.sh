@@ -7,9 +7,10 @@ set -uo pipefail
 MODE=${1:-guards}
 PROM=prometheus-kube-prometheus-stack-prometheus-0
 fail() { echo "PREFLIGHT FAILED: $*" >&2; exit 1; }
+# Queries go through the API server's service proxy: the Prometheus image has
+# no shell tools to exec, and a port-forward can drop.
 q() {
-  kubectl -n monitoring exec "$PROM" -c prometheus -- \
-    wget -qO- "http://localhost:9090/api/v1/query?query=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1")" \
+  kubectl get --raw "/api/v1/namespaces/monitoring/services/kube-prometheus-stack-prometheus:9090/proxy/api/v1/query?query=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1")" \
     | python3 -c "import json,sys;r=json.load(sys.stdin)['data']['result'];print(r[0]['value'][1] if r else 'none')"
 }
 
@@ -23,7 +24,7 @@ apps=$(q 'count(count by (app) (up{namespace="shop",app!="loadgen"} == 1))')
 [ "$apps" = 12 ] || fail "Prometheus scrapes $apps of 12 services"
 rules=$(q 'count(sg:availability:ratio_rate1m{namespace="shop"})')
 [ "$rules" != none ] && [ "$rules" -ge 9 ] || fail "SLO recording rules give $rules services"
-breaching=$(q 'count(ALERTS{namespace="shop",alertstate="firing"})')
+breaching=$(q 'count(ALERTS{namespace="shop",alertname=~"SG.*",alertstate="firing"})')
 [ "$breaching" = none ] || fail "$breaching SLO alerts already firing"
 
 [ "$(kubectl -n argocd get application shop -o jsonpath='{.status.sync.status}/{.status.health.status}')" = Synced/Healthy ] \
@@ -36,7 +37,7 @@ if kubectl -n argocd get application shop -o jsonpath='{.spec.source.helm.parame
   fail "a release or canary parameter is still set on the shop"
 fi
 
-kubectl -n monitoring exec "$PROM" -c prometheus -- wget -qO- http://tempo:3200/ready >/dev/null 2>&1 \
+kubectl get --raw /api/v1/namespaces/monitoring/services/tempo:3200/proxy/ready >/dev/null 2>&1 \
   || fail "Tempo not ready"
 
 # The controller's account can evict and scale, and can delete nothing.
