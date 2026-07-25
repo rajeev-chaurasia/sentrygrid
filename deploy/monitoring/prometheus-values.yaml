@@ -17,3 +17,7 @@ alertmanager:
       requests: {cpu: 10m, memory: 64Mi}
 grafana:
   enabled: false
+# No rule or signal reads node metrics, and the shop's private nodes cannot
+# pull the exporter's image from quay.io.
+nodeExporter:
+  enabled: false
