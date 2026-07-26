@@ -38,12 +38,19 @@ SLO_QUERIES: dict[SignalKind, str] = {
 }
 # A pod holding requests open while finishing none, or sitting on a backlog
 # while consuming nothing. Its liveness probe still passes, so only its own
-# numbers show it.
+# numbers show it. A pod that has just started has no rate yet, so it would
+# match while it warms up.
+_STARTED = (
+    ' and on (pod) (time() - process_start_time_seconds{namespace="%(ns)s"})'
+    f" > {STARTUP_GRACE_S:.0f}"
+)
 STUCK_QUERIES = [
     'max by (app, pod) (sg_inflight{namespace="%(ns)s"}) >= 5'
-    ' unless on (pod) sum by (pod) (rate(sg_requests_total{namespace="%(ns)s"}[1m])) > 0.05',
+    ' unless on (pod) sum by (pod) (rate(sg_requests_total{namespace="%(ns)s"}[1m])) > 0.05'
+    + _STARTED,
     'max by (app, pod) (sg_consumer_lag{namespace="%(ns)s"}) > 200'
-    ' unless on (pod) sum by (pod) (rate(sg_consumed_total{namespace="%(ns)s"}[1m])) > 0.05',
+    ' unless on (pod) sum by (pod) (rate(sg_consumed_total{namespace="%(ns)s"}[1m])) > 0.05'
+    + _STARTED,
 ]
 TRACE_QUERY = (
     "{ kind = client && (status = error || duration > 500ms) }"
