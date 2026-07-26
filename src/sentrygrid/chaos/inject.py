@@ -11,6 +11,7 @@ import contextlib
 import random
 import socket
 import time
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -32,14 +33,22 @@ class NotLanded(Exception):
 # while it is being judged.
 HOLD_S = 900
 
+Query = Callable[[str], list[dict[str, Any]]]
+
 
 class Injector:
     def __init__(
-        self, namespace: str, argocd_app: str, spike_rate: float, backlog_rate: float
+        self,
+        namespace: str,
+        argocd_app: str,
+        query: Query,
+        spike_load: float,
+        backlog_rate: float,
     ) -> None:
         self.ns = namespace
         self.app = argocd_app
-        self.spike_rate = spike_rate
+        self.query = query
+        self.spike_load = spike_load
         self.backlog_rate = backlog_rate
         self.core = client.CoreV1Api()
         self.apps = client.AppsV1Api()
@@ -89,12 +98,23 @@ class Injector:
         assert isinstance(app, dict)
         return app
 
+    def spike_rate(self, service: str) -> float:
+        """Extra requests per second that ask the service for spike_load times
+        the CPU all its replicas have. Services differ several fold in CPU per
+        request, so one fixed rate would barely touch some and bury others
+        past what any allowed scale-up recovers."""
+        return spike_rate(self.query, self.ns, service, self.spike_load)
+
     def inject(self, f: Fault, rng: random.Random) -> str:
         """Start the fault and say what was done to which object."""
         m = f.mechanism
         if m == "load_spike":
-            self.loadgen("/extra", {"target": f.service, "rate": self.spike_rate})
-            return f"{self.spike_rate:g} extra requests/s straight to {f.service}"
+            rate = self.spike_rate(f.service)
+            self.loadgen("/extra", {"target": f.service, "rate": rate})
+            return (
+                f"{rate:g} extra requests/s straight to {f.service},"
+                f" {self.spike_load:g} times the CPU of its replicas"
+            )
         if m == "backlog":
             self.loadgen("/produce", {"topic": f.params["topic"], "rate": self.backlog_rate})
             return f"{self.backlog_rate:g} extra messages/s on {f.params['topic']}"
@@ -176,3 +196,16 @@ class Injector:
                 done.append(f"scaled {name} back to {n}")
         self.touched_pod = ""
         return done
+
+
+def spike_rate(query: Query, ns: str, service: str, load: float) -> float:
+    def total(q: str) -> float:
+        return sum(float(r["value"][1]) for r in query(q))
+
+    sel = f'namespace="{ns}",app="{service}"'
+    cpu = total(f"sum(rate(process_cpu_seconds_total{{{sel}}}[2m]))")
+    rps = total(f"sum(rate(sg_requests_total{{{sel}}}[2m]))")
+    capacity = total(f"sum(sg_cpu_limit_cores{{{sel}}})")
+    if cpu <= 0 or rps <= 0 or capacity <= 0:
+        raise RuntimeError(f"no CPU, traffic or limit measured for {service}")
+    return float(round(max(0.0, load * capacity - cpu) * rps / cpu))

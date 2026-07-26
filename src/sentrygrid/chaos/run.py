@@ -164,8 +164,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--deadline", type=float, default=480)
     p.add_argument("--stable", type=float, default=60)
     p.add_argument("--land-within", type=float, default=240)
-    p.add_argument("--spike-rate", type=float, default=150)
-    p.add_argument("--backlog-rate", type=float, default=400)
+    p.add_argument(
+        "--spike-load",
+        type=float,
+        default=1.3,
+        help="a load spike asks for this many times the target's CPU across its replicas",
+    )
+    p.add_argument("--backlog-rate", type=float, default=500)
     args = p.parse_args(argv)
 
     kubeconfig.load_incluster_config()  # type: ignore[no-untyped-call]
@@ -178,8 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         for f in faults:
             first.setdefault(f.mechanism, f)
         faults = sorted(first.values(), key=lambda f: f.id)
-    inj = Injector(args.namespace, args.argocd_app, args.spike_rate, args.backlog_rate)
     judge = Judge(args.namespace, args.prometheus)
+    inj = Injector(args.namespace, args.argocd_app, judge.query, args.spike_load, args.backlog_rate)
     stop = threading.Event()
     threading.Thread(target=judge.run_sampler, args=(stop,), daemon=True).start()
     inj.snapshot()
