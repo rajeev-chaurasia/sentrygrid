@@ -42,7 +42,7 @@ kubectl get --raw /api/v1/namespaces/monitoring/services/tempo:3200/proxy/ready 
 
 # The controller's account can evict and scale, and can delete nothing.
 SA=system:serviceaccount:sentrygrid:controller
-[ "$(kubectl auth can-i create pods/eviction -n shop --as=$SA)" = yes ] || fail "controller cannot evict"
+[ "$(kubectl auth can-i create pods --subresource=eviction -n shop --as=$SA)" = yes ] || fail "controller cannot evict"
 for verb in "delete pods" "delete deployments" "delete statefulsets" "delete namespaces" "delete persistentvolumeclaims"; do
   [ "$(kubectl auth can-i $verb -n shop --as=$SA 2>/dev/null)" = no ] || fail "controller may $verb"
 done
