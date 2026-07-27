@@ -177,7 +177,10 @@ class Injector:
             self.loadgen("/produce", {"topic": f.params["topic"], "rate": 0})
         elif m in ("hang_pod", "corrupt_state", "redis_sleep"):
             app = "redis" if m == "redis_sleep" else f.service
-            if self.touched_pod in self.pods(app):
+            # A Redis that answers has nothing to reset; deleting it anyway is
+            # an outage of the harness's own making that the next fault inherits.
+            healthy_redis = m == "redis_sleep" and self.redis_answers()
+            if self.touched_pod in self.pods(app) and not healthy_redis:
                 self.core.delete_namespaced_pod(self.touched_pod, self.ns)
                 done.append(f"deleted {self.touched_pod}")
         elif m == "postgres_lock":
