@@ -112,3 +112,15 @@ def test_a_blame_cycle_stops() -> None:
         sig("b", K.DOWNSTREAM, target="a", value=5),
     ]
     assert [i.service for i in diagnose(signals, NOW)] == ["b"]
+
+
+def test_blame_from_an_earlier_outage_does_not_redirect_a_new_one() -> None:
+    # Two minutes ago callers failed on redis; now checkout fails on payments.
+    signals = [
+        sig("cart", K.DOWNSTREAM, target="redis", value=80, at=NOW - 120),
+        sig("checkout", K.DOWNSTREAM, target="redis", value=80, at=NOW - 120),
+        sig("checkout", K.DOWNSTREAM, target="payments", value=20),
+        sig("checkout", K.AVAILABILITY, value=0.6),
+    ]
+    [incident] = diagnose(signals, NOW)
+    assert incident.service == "payments"

@@ -14,8 +14,10 @@ from collections import defaultdict
 from sentrygrid.core.model import Incident, IncidentClass, Signal, SignalKind
 
 WINDOW_S = 180.0
-# A symptom has to be this recent to keep an incident open. The longer window
-# above is only context: who blamed whom, and which release just went out.
+# A symptom has to be this recent to keep an incident open, and so does blame:
+# callers still failing on a dependency from an earlier outage would otherwise
+# draw the next incident to it. The longer window above is only context, such
+# as which release just went out.
 FRESH_S = 30.0
 MAX_DEPTH = 6
 
@@ -72,7 +74,7 @@ def diagnose(
     signals: list[Signal], now: float, window: float = WINDOW_S, fresh: float = FRESH_S
 ) -> list[Incident]:
     recent = [s for s in signals if now - window <= s.at <= now]
-    graph = blame_graph(recent)
+    graph = blame_graph([s for s in recent if now - s.at <= fresh])
     blamed_targets = {t for targets in graph.values() for t in targets}
 
     victims_by_root: dict[str, set[str]] = defaultdict(set)

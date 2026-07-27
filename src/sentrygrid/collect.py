@@ -57,6 +57,9 @@ TRACE_QUERY = (
     " | select(resource.service.name, span.peer.service)"
 )
 MIN_BLAMED_SPANS = 3
+# Long enough for spans to reach Tempo, short enough that blame read each cycle
+# is about now rather than minutes ago.
+TRACE_WINDOW_S = 45.0
 
 SOURCE_ERRORS: dict[str, int] = {}
 
@@ -239,7 +242,7 @@ class Sources:
         readers: list[tuple[str, Callable[[], list[Signal]]]] = [
             ("prometheus", lambda: self.slo_signals(now)),
             ("kubernetes", lambda: self.pod_signals(now, window)),
-            ("tempo", lambda: self.trace_signals(now, 120)),
+            ("tempo", lambda: self.trace_signals(now, TRACE_WINDOW_S)),
             ("argocd", lambda: self.rollout_signals(now, window, healthy)),
         ]
         for name, fn in readers:
