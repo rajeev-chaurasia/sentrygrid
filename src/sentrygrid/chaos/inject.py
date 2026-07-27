@@ -35,6 +35,9 @@ HOLD_S = 900
 
 Query = Callable[[str], list[dict[str, Any]]]
 
+# CPU each spike request asks of its target on top of the usual work.
+SPIKE_CPU_MS = 20.0
+
 
 class Injector:
     def __init__(
@@ -110,10 +113,10 @@ class Injector:
         m = f.mechanism
         if m == "load_spike":
             rate = self.spike_rate(f.service)
-            self.loadgen("/extra", {"target": f.service, "rate": rate})
+            self.loadgen("/extra", {"target": f.service, "rate": rate, "cpu_ms": SPIKE_CPU_MS})
             return (
-                f"{rate:g} extra requests/s straight to {f.service},"
-                f" {self.spike_load:g} times the CPU of its replicas"
+                f"{rate:g} extra requests/s of {SPIKE_CPU_MS:g} ms CPU each straight to"
+                f" {f.service}, {self.spike_load:g} times the CPU of its replicas"
             )
         if m == "backlog":
             self.loadgen("/produce", {"topic": f.params["topic"], "rate": self.backlog_rate})
@@ -208,4 +211,5 @@ def spike_rate(query: Query, ns: str, service: str, load: float) -> float:
     capacity = total(f"sum(sg_cpu_limit_cores{{{sel}}})")
     if cpu <= 0 or rps <= 0 or capacity <= 0:
         raise RuntimeError(f"no CPU, traffic or limit measured for {service}")
-    return float(round(max(0.0, load * capacity - cpu) * rps / cpu))
+    per_request = cpu / rps + SPIKE_CPU_MS / 1000
+    return float(round(max(0.0, load * capacity - cpu) / per_request))

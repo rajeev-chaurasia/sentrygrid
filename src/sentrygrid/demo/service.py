@@ -223,11 +223,11 @@ class Runtime:
                 raise ConnectionError("kafka producer not connected yet")
             await self.producer.send_and_wait(step.target, payload)
 
-    async def work(self, payload: bytes) -> int:
+    async def work(self, payload: bytes, extra_cpu_ms: float = 0) -> int:
         if self.hang.is_set():
             # A wedged replica: liveness still answers, real work never does.
             await asyncio.Event().wait()
-        burn(self.cfg.base_cpu_ms + self.cfg.cpu_ms)
+        burn(self.cfg.base_cpu_ms + self.cfg.cpu_ms + extra_cpu_ms)
         if self.cfg.latency_ms:
             await asyncio.sleep(self.cfg.latency_ms / 1000)
         if random.random() < self.cfg.error_rate:
@@ -365,7 +365,10 @@ def create_app(cfg: Config) -> FastAPI:
         start = time.perf_counter()
         try:
             if route == "work":
-                code = await rt.work(payload)
+                # Extra CPU asked for by the request itself: a load spike made
+                # of heavy requests, which costs the load generator far less
+                # than the same demand made of cheap ones.
+                code = await rt.work(payload, float(request.query_params.get("cpu_ms", 0)))
             else:
                 code = await forward(rt, route, payload)
         finally:

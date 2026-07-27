@@ -14,9 +14,9 @@ def fake(cpu: float, rps: float, capacity: float) -> Any:
 
 
 def test_spike_brings_demand_to_the_asked_multiple_of_capacity() -> None:
-    # 0.3 CPU for 20 requests/s is 0.015 per request; 1.5 times 1.0 core
-    # needs 1.2 more cores, so 80 more requests/s.
-    assert spike_rate(fake(0.3, 20, 1.0), "shop", "catalog", 1.5) == 80
+    # 0.3 CPU for 20 requests/s is 0.015 per request, and each spike request
+    # adds 0.02; 1.5 times 1.0 core needs 1.2 more cores, so 1.2 / 0.035.
+    assert spike_rate(fake(0.3, 20, 1.0), "shop", "catalog", 1.5) == 34
 
 
 def test_a_cheaper_service_needs_a_larger_spike() -> None:

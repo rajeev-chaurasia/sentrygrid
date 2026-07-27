@@ -31,10 +31,17 @@ class Load:
     def __init__(self, base: dict[str, float], kafka: str) -> None:
         self.base = base
         self.extra: dict[str, float] = {}
+        self.extra_cpu_ms: dict[str, float] = {}
         self.produce: dict[str, float] = {}
         self.kafka = kafka
         self.open = 0
-        self.client = httpx.AsyncClient(timeout=5, limits=httpx.Limits(max_connections=MAX_OPEN))
+        # A new connection per request, as the services make: kept-alive
+        # connections stay on the replicas that existed when they opened, so a
+        # scale-out would never see any of the traffic.
+        self.client = httpx.AsyncClient(
+            timeout=5,
+            limits=httpx.Limits(max_connections=MAX_OPEN, max_keepalive_connections=0),
+        )
         self.tasks: dict[str, asyncio.Task[None]] = {}
         self.pending: set[asyncio.Task[None]] = set()
 
@@ -44,15 +51,21 @@ class Load:
                 self.stream(f"http://gateway/{route}", route, lambda r=rate: r)
             )
 
-    def set_extra(self, target: str, rate: float) -> None:
+    def set_extra(self, target: str, rate: float, cpu_ms: float = 0) -> None:
         self.extra[target] = rate
+        self.extra_cpu_ms[target] = cpu_ms
         key = f"extra:{target}"
         if key not in self.tasks:
             self.tasks[key] = asyncio.create_task(
-                self.stream(f"http://{target}/work", target, lambda: self.extra.get(target, 0))
+                self.stream(
+                    f"http://{target}/work",
+                    target,
+                    lambda: self.extra.get(target, 0),
+                    lambda: {"cpu_ms": self.extra_cpu_ms.get(target, 0)},
+                )
             )
 
-    async def stream(self, url: str, label: str, rate: Any) -> None:
+    async def stream(self, url: str, label: str, rate: Any, params: Any = dict) -> None:
         loop = asyncio.get_running_loop()
         next_at = loop.time()
         while True:
@@ -67,14 +80,14 @@ class Load:
                 DROPPED.inc()
                 continue
             # Open loop: a slow service must not slow the arrivals down.
-            t = asyncio.create_task(self.send(url, label))
+            t = asyncio.create_task(self.send(url, label, params()))
             self.pending.add(t)
             t.add_done_callback(self.pending.discard)
 
-    async def send(self, url: str, label: str) -> None:
+    async def send(self, url: str, label: str, params: dict[str, float]) -> None:
         self.open += 1
         try:
-            resp = await self.client.post(url, content=b"{}")
+            resp = await self.client.post(url, content=b"{}", params=params)
             SENT.labels(label, str(resp.status_code)).inc()
         except httpx.HTTPError:
             SENT.labels(label, "error").inc()
@@ -131,7 +144,7 @@ def create_app() -> FastAPI:
 
     @app.post("/extra")
     async def extra(body: dict[str, Any]) -> dict[str, float]:
-        load.set_extra(str(body["target"]), float(body["rate"]))
+        load.set_extra(str(body["target"]), float(body["rate"]), float(body.get("cpu_ms", 0)))
         return load.extra
 
     @app.post("/produce")
