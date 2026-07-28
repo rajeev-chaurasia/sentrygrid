@@ -39,6 +39,7 @@ HEALTH_QUERIES = {
     "unready": (
         '(kube_pod_status_ready{namespace="%(ns)s",condition="false"} == 1)'
         ' and on (pod) (time() - kube_pod_start_time{namespace="%(ns)s"} > 120)'
+        ' unless on (pod) kube_pod_deletion_timestamp{namespace="%(ns)s"}'
     ),
     "stuck": " or ".join(f"({q})" for q in STUCK_QUERIES),
 }

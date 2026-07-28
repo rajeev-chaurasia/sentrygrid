@@ -133,6 +133,10 @@ class Sources:
             if e.get("reason") == "BackOff":
                 out.append(Signal(when, app, SignalKind.CRASH_LOOP, pod=name))
             elif e.get("reason") == "Unhealthy" and "Readiness" in e.get("message", ""):
+                # A pod being stopped fails readiness as it shuts down; every
+                # rolling update does this to the replicas it replaces.
+                if pods[name]["metadata"].get("deletionTimestamp"):
+                    continue
                 started = ts(pods[name].get("status", {}).get("startTime"))
                 if when - started > STARTUP_GRACE_S:
                     out.append(Signal(when, app, SignalKind.UNREADY, pod=name))
