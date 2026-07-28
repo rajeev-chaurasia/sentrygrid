@@ -30,7 +30,7 @@ BASELINE_RELEASE = "v1"
 HEALTH_QUERIES = {
     "availability": 'sg:availability:ratio_rate1m{namespace="%(ns)s"} < 0.95',
     "latency": 'sg:latency_p99:1m{namespace="%(ns)s"} > 0.5',
-    "lag": 'sg:consumer_lag{namespace="%(ns)s"} > 2000',
+    "lag": 'sg:consumer_lag{namespace="%(ns)s"} > 500',
     "saturation": 'sg:cpu_saturation:1m{namespace="%(ns)s"} > 0.9',
     "crash_loop": (
         "kube_pod_container_status_waiting_reason"

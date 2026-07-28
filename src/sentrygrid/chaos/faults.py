@@ -30,7 +30,7 @@ BAD_RELEASES = {
     "unready": {"unready": "true"},
 }
 WORKER_BAD_RELEASES = {
-    "slow": {"consumeMs": "400"},
+    "slow": {"consumeMs": "2000"},
     "crash": {"crash": "true"},
 }
 

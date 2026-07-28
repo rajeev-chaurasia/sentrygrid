@@ -33,7 +33,7 @@ CONSUMERS = {"orders-consumer", "ledger-worker", "notify-worker"}
 SLO_QUERIES: dict[SignalKind, str] = {
     SignalKind.AVAILABILITY: 'sg:availability:ratio_rate1m{namespace="%(ns)s"} < 0.95',
     SignalKind.LATENCY: 'sg:latency_p99:1m{namespace="%(ns)s"} > 0.5',
-    SignalKind.LAG: 'sg:consumer_lag{namespace="%(ns)s"} > 2000',
+    SignalKind.LAG: 'sg:consumer_lag{namespace="%(ns)s"} > 500',
     SignalKind.SATURATION: 'sg:cpu_saturation:1m{namespace="%(ns)s"} > 0.9',
 }
 # A pod holding requests open while finishing none, or sitting on a backlog

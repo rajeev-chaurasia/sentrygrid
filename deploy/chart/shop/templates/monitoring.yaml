@@ -33,7 +33,7 @@ spec:
           for: 1m
           labels: {severity: page}
         - alert: SGConsumerLagHigh
-          expr: sg:consumer_lag > 2000
+          expr: sg:consumer_lag > 500
           for: 1m
           labels: {severity: page}
         - alert: SGSaturated
