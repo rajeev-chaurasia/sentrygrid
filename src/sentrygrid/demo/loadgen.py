@@ -142,6 +142,10 @@ def create_app() -> FastAPI:
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/state")
+    async def state() -> dict[str, dict[str, float]]:
+        return {"extra": load.extra, "produce": load.produce}
+
     @app.post("/extra")
     async def extra(body: dict[str, Any]) -> dict[str, float]:
         load.set_extra(str(body["target"]), float(body["rate"]), float(body.get("cpu_ms", 0)))

@@ -22,6 +22,7 @@ from kubernetes import client
 from kubernetes import config as kubeconfig
 
 from sentrygrid.chaos.faults import HTTP_SERVICES, WORKERS
+from sentrygrid.chaos.ledger import Emit, Ledger
 from sentrygrid.collect import CONSUMERS
 from sentrygrid.core.gate import Limits, Measured, evaluate
 
@@ -187,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", default="")
     p.add_argument("--first-of-each", action="store_true", help="smoke: one release per kind")
     p.add_argument("--blind", action="store_true", help="comparison run: promote everything")
+    p.add_argument("--run", default="", help="keep rows under this name and resume from them")
     args = p.parse_args(argv)
     kubeconfig.load_incluster_config()  # type: ignore[no-untyped-call]
     releases = build(args.seed, args.good)
@@ -198,14 +200,24 @@ def main(argv: list[str] | None = None) -> int:
         for r in releases:
             first.setdefault(r.kind, r)
         releases = sorted(first.values(), key=lambda r: r.id)
+    planned = len(releases)
+    ledger = Ledger(args.run) if args.run else None
+    emit = Emit(ledger)
+    decided = ledger.decided() if ledger else set()
+    releases = [r for r in releases if r.id not in decided]
     d, prom = Driver(args.argocd_app), Prom(args.prometheus)
     print(json.dumps({"note": f"{len(releases)} releases, args {vars(args)}"}), file=sys.stderr)
+    # A release left running by a lost pod is ended before anything is measured.
+    if any(str(p["name"]).startswith(("canary.", "release.")) for p in d.params()):
+        d.set(("canary.", "release."), {})
+        emit({"reset": ["removed release and canary parameters"], "at": time.time()})
+        time.sleep(args.settle)
     for r in releases:
-        print(json.dumps(qualify(r, d, prom, args.namespace, args.soak, args.blind)), flush=True)
+        emit(qualify(r, d, prom, args.namespace, args.soak, args.blind))
         # Every release starts from the baseline, whatever the last one did.
         d.restore(r.service)
         time.sleep(args.settle)
-    print(json.dumps({"done": len(releases)}), flush=True)
+    emit({"done": planned})
     return 0
 
 

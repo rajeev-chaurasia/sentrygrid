@@ -19,7 +19,7 @@ import psycopg
 from kubernetes import client
 
 from sentrygrid.chaos.faults import Fault
-from sentrygrid.collect import INFRA, items
+from sentrygrid.collect import INFRA, STUCK_QUERIES, items
 
 LOADGEN = "http://loadgen.{ns}"
 PG_DSN = "postgresql://demo:demo@postgres.{ns}:5432/demo"
@@ -37,6 +37,8 @@ Query = Callable[[str], list[dict[str, Any]]]
 
 # CPU each spike request asks of its target on top of the usual work.
 SPIKE_CPU_MS = 20.0
+# Replicas of every shop service in the chart, the baseline each run starts from.
+BASE_REPLICAS = 2
 
 
 class Injector:
@@ -166,6 +168,67 @@ class Injector:
         self.custom.patch_namespaced_custom_object(
             "argoproj.io", "v1alpha1", "argocd", "applications", self.app, body
         )
+
+    def reset(self) -> list[str]:
+        """Put the shop back to its baseline whatever fault was left running.
+
+        A run picks up again after its pod was lost, and the fault that pod
+        had injected may still be in place. Every step taken is returned.
+        """
+        done = []
+        state = self.http.get(f"{LOADGEN.format(ns=self.ns)}/state").json()
+        for target, rate in state["extra"].items():
+            if rate:
+                self.loadgen("/extra", {"target": target, "rate": 0})
+                done.append(f"stopped extra load on {target}")
+        for topic, rate in state["produce"].items():
+            if rate:
+                self.loadgen("/produce", {"topic": topic, "rate": 0})
+                done.append(f"stopped extra messages on {topic}")
+        params = self.application()["spec"]["source"].get("helm", {}).get("parameters", []) or []
+        kept = [p for p in params if not str(p["name"]).startswith(("release.", "canary."))]
+        if len(kept) != len(params):
+            self.custom.patch_namespaced_custom_object(
+                "argoproj.io",
+                "v1alpha1",
+                "argocd",
+                "applications",
+                self.app,
+                {"spec": {"source": {"helm": {"parameters": kept}}}},
+            )
+            done.append("removed release and canary parameters")
+        for name, n in self.replicas().items():
+            shop = name not in INFRA and name != "loadgen" and not name.endswith("-canary")
+            if shop and n != BASE_REPLICAS:
+                self.apps.patch_namespaced_deployment_scale(
+                    name, self.ns, {"spec": {"replicas": BASE_REPLICAS}}
+                )
+                done.append(f"scaled {name} from {n} to {BASE_REPLICAS}")
+        if not self.redis_answers():
+            for pod in self.pods("redis"):
+                self.core.delete_namespaced_pod(pod, self.ns)
+                done.append(f"deleted {pod}, which did not answer")
+        with psycopg.connect(PG_DSN.format(ns=self.ns), connect_timeout=10, autocommit=True) as c:
+            ended = c.execute(
+                "SELECT count(pg_terminate_backend(l.pid)) FROM pg_locks l"
+                " JOIN pg_class t ON t.oid = l.relation"
+                " WHERE t.relname = 'events' AND l.mode = 'AccessExclusiveLock'"
+                " AND l.pid <> pg_backend_pid()"
+            ).fetchone()
+            if ended and ended[0]:
+                done.append("ended the transaction holding the events table")
+        bad = set()
+        for q in STUCK_QUERIES:
+            bad |= {r["metric"]["pod"] for r in self.query(q % {"ns": self.ns})}
+        for p in items(self.core.list_namespaced_pod(self.ns)):
+            for cs in p.get("status", {}).get("containerStatuses", []):
+                if cs.get("state", {}).get("waiting", {}).get("reason") == "CrashLoopBackOff":
+                    bad.add(p["metadata"]["name"])
+        for pod in sorted(bad):
+            with contextlib.suppress(client.ApiException):
+                self.core.delete_namespaced_pod(pod, self.ns)
+                done.append(f"deleted {pod}, which was stuck or crash looping")
+        return done
 
     def cleanup(self, f: Fault) -> list[str]:
         """Undo whatever is still wrong; every step taken is returned."""

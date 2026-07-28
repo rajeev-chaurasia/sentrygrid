@@ -22,13 +22,10 @@ from kubernetes import config as kubeconfig
 from sentrygrid.chaos.faults import Fault, build
 from sentrygrid.chaos.inject import Injector, NotLanded
 from sentrygrid.chaos.judge import Judge, Unknown
+from sentrygrid.chaos.ledger import Emit, Ledger
 
 EXIT_BASELINE = 3
 EXIT_HARNESS = 4
-
-
-def emit(row: dict[str, Any]) -> None:
-    print(json.dumps(row), flush=True)
 
 
 def note(msg: str) -> None:
@@ -171,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         help="a load spike asks for this many times the target's CPU across its replicas",
     )
     p.add_argument("--backlog-rate", type=float, default=500)
+    p.add_argument("--run", default="", help="keep rows under this name and resume from them")
     args = p.parse_args(argv)
 
     kubeconfig.load_incluster_config()  # type: ignore[no-untyped-call]
@@ -183,10 +181,20 @@ def main(argv: list[str] | None = None) -> int:
         for f in faults:
             first.setdefault(f.mechanism, f)
         faults = sorted(first.values(), key=lambda f: f.id)
+    planned = len(faults)
+    ledger = Ledger(args.run) if args.run else None
+    emit = Emit(ledger)
+    decided = ledger.decided() if ledger else set()
+    if decided:
+        note(f"resuming: {len(decided)} faults already decided")
+        faults = [f for f in faults if f.id not in decided]
     judge = Judge(args.namespace, args.prometheus)
     inj = Injector(args.namespace, args.argocd_app, judge.query, args.spike_load, args.backlog_rate)
     stop = threading.Event()
     threading.Thread(target=judge.run_sampler, args=(stop,), daemon=True).start()
+    reset = inj.reset()
+    if reset:
+        emit({"reset": reset, "at": time.time()})
     inj.snapshot()
     rng = random.Random(args.seed)
     note(f"run of {len(faults)} faults, args {vars(args)}")
@@ -204,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
             emit({"cleanup_after_error": inj.cleanup(f)})
             return EXIT_HARNESS
     stop.set()
-    emit({"done": len(faults)})
+    emit({"done": planned})
     return 0
 
 
