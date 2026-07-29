@@ -26,18 +26,29 @@ mkdir -p "$OUT"
 # many times more from here, before the run is given up.
 POD_RETRIES=3
 JOB_ROUNDS=3
+# The exit status when the run itself failed, as opposed to this script
+# losing the API server; only the second is worth starting this script again.
+GAVE_UP=3
 
-# kubectl, retried: the API server is reached over the internet from here.
+# kubectl, retried for about a quarter of an hour: the API server is reached
+# over the internet from here.
 k() {
   local i
-  for i in 1 2 3 4 5 6; do
+  for i in 1 2 3 4 5 6 7 8 9 10; do
     if kubectl "$@"; then return 0; fi
-    sleep $((i * 10))
+    sleep $((i * 15 < 120 ? i * 15 : 120))
   done
   return 1
 }
 finished() { script/rows.sh "$NAME" 2>/dev/null | grep -q '^{"done"'; }
-state() { kubectl -n chaos get job "$NAME" -o jsonpath='{.status.conditions[*].type}' 2>/dev/null || echo missing; }
+# "missing" only when the API server says so: an unreachable API server is
+# retried, never taken for a Job that is gone.
+state() {
+  local found
+  found=$(k -n chaos get job "$NAME" --ignore-not-found -o name) || { echo unreachable; return; }
+  if [ -z "$found" ]; then echo missing; return; fi
+  k -n chaos get job "$NAME" -o jsonpath='{.status.conditions[*].type}' || echo unreachable
+}
 
 k apply -f deploy/chaos/rbac.yaml >/dev/null
 # On GKE the harness runs with monitoring, away from the shop it is judging.
@@ -56,7 +67,7 @@ until finished; do
       if [ "$round" -ge "$JOB_ROUNDS" ]; then
         echo "run $NAME failed $JOB_ROUNDS times; its rows so far are kept" >&2
         script/rows.sh "$NAME" | grep -v '"note"' > "$OUT/$FILE" || true
-        exit 1
+        exit "$GAVE_UP"
       fi
       echo "Job $NAME failed; starting it again from its kept rows"
       k -n chaos delete job "$NAME" --wait=true >/dev/null
@@ -68,7 +79,9 @@ until finished; do
       finished || { echo "Job $NAME completed without a done row" >&2; exit 1; }
       ;;
     missing)
-      k -n chaos apply -f - >/dev/null <<YAML
+      # Written to a file first: a retried apply would find stdin already read.
+      JOB=$(mktemp)
+      cat > "$JOB" <<YAML
 apiVersion: batch/v1
 kind: Job
 metadata: {name: $NAME}
@@ -86,6 +99,8 @@ spec:
           args: $ARGS
           resources: {requests: {cpu: 250m, memory: 256Mi}, limits: {memory: 512Mi}}
 YAML
+      k -n chaos apply -f "$JOB" >/dev/null
+      rm -f "$JOB"
       # The arguments the Job really got, kept with the results and checked first.
       k -n chaos get job "$NAME" -o jsonpath='{.spec.template.spec.containers[0].args}' > "$OUT/args.json"
       echo "args: $(cat "$OUT/args.json")"
