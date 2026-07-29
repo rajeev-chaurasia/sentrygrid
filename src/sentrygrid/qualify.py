@@ -98,6 +98,10 @@ def measure(p: Prom, ns: str, svc: str, track: str, window: str) -> Measured:
         ),
         lag=p.scalar(f"max(max_over_time(sg_consumer_lag{{{sel}}}[{window}]))"),
         consumed=consumed,
+        consume_p99_s=p.scalar(
+            "histogram_quantile(0.99, sum by (le) "
+            f"(increase(sg_consume_seconds_bucket{{{sel}}}[{window}])))"
+        ),
         cpu_per_request=cpu / work if cpu is not None and work else None,
         saturation=p.scalar(
             f"max(rate(process_cpu_seconds_total{{{sel}}}[{window}]) / sg_cpu_limit_cores{{{sel}}})"

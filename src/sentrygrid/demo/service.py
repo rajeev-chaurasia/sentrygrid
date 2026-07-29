@@ -48,6 +48,11 @@ INFLIGHT = Gauge("sg_inflight", "Requests in progress")
 DOWNSTREAM = Counter("sg_downstream_total", "Calls to dependencies", ["target", "outcome"])
 CPU_LIMIT = Gauge("sg_cpu_limit_cores", "CPU limit of this container")
 CONSUMED = Counter("sg_consumed_total", "Messages consumed", ["outcome"])
+CONSUME_TIME = Histogram(
+    "sg_consume_seconds",
+    "Time to handle one consumed message",
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5),
+)
 LAG = Gauge("sg_consumer_lag", "Messages behind the end of the assigned partitions")
 VERSION = Gauge("sg_version_info", "Running version", ["version"])
 
@@ -271,6 +276,7 @@ async def consume_once(rt: Runtime) -> None:
         async for msg in consumer:
             if rt.hang.is_set():
                 await asyncio.Event().wait()
+            start = time.perf_counter()
             burn(rt.cfg.base_cpu_ms + rt.cfg.cpu_ms)
             if rt.cfg.consume_ms:
                 await asyncio.sleep(rt.cfg.consume_ms / 1000)
@@ -283,6 +289,7 @@ async def consume_once(rt: Runtime) -> None:
                 CONSUMED.labels("ok").inc()
             except Exception:
                 CONSUMED.labels("error").inc()
+            CONSUME_TIME.observe(time.perf_counter() - start)
     finally:
         lag_task.cancel()
         await consumer.stop()

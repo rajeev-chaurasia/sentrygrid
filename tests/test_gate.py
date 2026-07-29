@@ -28,8 +28,17 @@ def test_a_canary_with_no_traffic_is_not_promoted() -> None:
     assert any("no availability" in r for r in reasons)
 
 
+def test_a_slow_worker_canary_is_blocked_even_while_it_keeps_up() -> None:
+    stable = Measured(lag=0, consumed=600, consume_p99_s=0.008)
+    slow = Measured(lag=0, consumed=300, consume_p99_s=0.07)
+    same = Measured(lag=0, consumed=300, consume_p99_s=0.01)
+    assert evaluate(slow, stable, worker=True, limits=L)
+    assert evaluate(same, stable, worker=True, limits=L) == []
+
+
 def test_a_worker_canary_is_judged_on_lag_and_consumption() -> None:
-    assert evaluate(Measured(lag=20, consumed=300), Measured(), worker=True, limits=L) == []
+    keeping_up = Measured(lag=20, consumed=300, consume_p99_s=0.01)
+    assert evaluate(keeping_up, Measured(), worker=True, limits=L) == []
     assert evaluate(Measured(lag=5000, consumed=30), Measured(), worker=True, limits=L)
     assert evaluate(Measured(), Measured(), worker=True, limits=L)
 

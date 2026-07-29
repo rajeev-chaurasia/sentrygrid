@@ -16,6 +16,9 @@ class Limits:
     p99_ratio: float = 1.5
     p99_floor_s: float = 0.25
     max_lag: float = 500.0
+    # A worker that keeps up can still be slower per message; this is the
+    # least extra time per message worth blocking a release for.
+    consume_p99_floor_s: float = 0.05
     cpu_per_request_ratio: float = 1.5
     max_saturation: float = 0.8
 
@@ -29,6 +32,7 @@ class Measured:
     p99_s: float | None = None
     lag: float | None = None
     consumed: float | None = None
+    consume_p99_s: float | None = None
     cpu_per_request: float | None = None
     saturation: float | None = None
     restarts: float = 0.0
@@ -49,6 +53,12 @@ def evaluate(canary: Measured, stable: Measured, worker: bool, limits: Limits) -
             why.append("no lag measurement for the canary")
         elif canary.lag > limits.max_lag:
             why.append(f"canary lag {canary.lag:g} above {limits.max_lag:g}")
+        if canary.consume_p99_s is None:
+            why.append("no time per message measured for the canary")
+        else:
+            limit = max(limits.consume_p99_floor_s, limits.p99_ratio * (stable.consume_p99_s or 0))
+            if canary.consume_p99_s > limit:
+                why.append(f"canary p99 per message {canary.consume_p99_s:.3f}s above {limit:.3f}s")
     else:
         if canary.requests is None or canary.requests < limits.min_requests:
             served = canary.requests or 0
