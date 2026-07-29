@@ -126,9 +126,9 @@ resource "google_container_cluster" "sentrygrid" {
   }
 }
 
-# Monitoring, Argo CD, the controller and the harness. Spot: a preemption
-# here interrupts a run, which preflight and the run's own baseline check
-# catch, rather than looking like an incident in the shop.
+# Monitoring, Argo CD, the controller and the harness. On demand: the
+# measured runs last most of a day, and a preemption would take Prometheus and
+# the harness down partway through one.
 resource "google_container_node_pool" "system" {
   name       = "system"
   cluster    = google_container_cluster.sentrygrid.id
@@ -136,7 +136,6 @@ resource "google_container_node_pool" "system" {
   node_count = 2
   node_config {
     machine_type    = "n2-standard-4"
-    spot            = true
     disk_size_gb    = 50
     disk_type       = "pd-standard"
     resource_labels = local.labels
