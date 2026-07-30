@@ -114,3 +114,18 @@ def test_rollback_restores_every_parameter_of_the_healthy_release() -> None:
     ]
     assert release_params(h, "users", "v1") == []
     assert releases(h[0]) == {"users": "v3", "cart": "v2"}
+
+
+def test_a_new_incident_on_the_same_service_gets_a_fresh_budget() -> None:
+    ctl, src, act = controller()
+    src.signals = [Signal(0, "users", SignalKind.CRASH_LOOP, pod="users-b")]
+    # Five tries, spaced past the eviction cooldown: the budget allows four.
+    for t in range(0, 350, 70):
+        ctl.cycle(T0 + t)
+    assert len(act.applied) == 4
+    src.signals = []
+    ctl.cycle(T0 + 500)
+    assert ctl.snapshot()["incidents"][0]["closed"] is not None
+    src.signals = [Signal(0, "users", SignalKind.CRASH_LOOP, pod="users-b")]
+    ctl.cycle(T0 + 600)
+    assert len(act.applied) == 5

@@ -90,6 +90,11 @@ class Guard:
                     return deny("rollback only to the last release that was healthy")
         return Verdict(action, True)
 
+    def close(self, incident: str) -> None:
+        """The incident is over; the next one with the same key gets a fresh budget.
+        Cooldowns stay, since they are about the service, not the incident."""
+        self.spent.pop(incident, None)
+
     def record(self, action: Action, now: float) -> None:
         if action.kind == ActionKind.HOLD:
             return

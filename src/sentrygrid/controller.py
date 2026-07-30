@@ -68,6 +68,7 @@ class Controller:
         self.quiet_since: dict[str, float] = {}
         self.running: dict[str, str] = {}
         self.held: set[str] = set()
+        self.refused: set[tuple[str, str]] = set()
         self.lock = threading.Lock()
 
     def seed(self, now: float) -> None:
@@ -109,6 +110,9 @@ class Controller:
         for r in self.incidents.values():
             if r.closed is None and r.key not in seen and now - r.last_seen >= RESOLVE_S:
                 r.closed = now
+                self.guard.close(r.key)
+                self.held.discard(r.key)
+                self.refused = {k for k in self.refused if k[0] != r.key}
                 log.info(json.dumps({"event": "close", **asdict(r)}))
 
     def remediate(self, incident: Incident, view: Any) -> None:
@@ -122,6 +126,21 @@ class Controller:
                 verdict = self.guard.check(action, view)
                 if not verdict.allowed:
                     ACTIONS.labels(action.kind, "refused").inc()
+                    # Logged once per incident and reason: the same refusal
+                    # comes back every cycle.
+                    if (incident.key, verdict.reason) not in self.refused:
+                        self.refused.add((incident.key, verdict.reason))
+                        log.info(
+                            json.dumps(
+                                {
+                                    "event": "refused",
+                                    "at": view.now,
+                                    "incident": incident.key,
+                                    "kind": str(action.kind),
+                                    "reason": verdict.reason,
+                                }
+                            )
+                        )
                     continue
                 action = verdict.action
             outcome, detail = "applied", ""
