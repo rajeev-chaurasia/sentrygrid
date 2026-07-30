@@ -40,10 +40,15 @@ def blame_graph(signals: list[Signal]) -> dict[str, dict[str, float]]:
     return graph
 
 
-def root_of(service: str, graph: dict[str, dict[str, float]]) -> str:
+def root_of(
+    service: str, graph: dict[str, dict[str, float]], saturated: frozenset[str] = frozenset()
+) -> str:
     seen = {service}
     current = service
     for _ in range(MAX_DEPTH):
+        # A service out of CPU makes its own calls slow; the blame stops here.
+        if current in saturated:
+            break
         blamed = graph.get(current)
         if not blamed:
             break
@@ -77,10 +82,13 @@ def diagnose(
     graph = blame_graph([s for s in recent if now - s.at <= fresh])
     blamed_targets = {t for targets in graph.values() for t in targets}
 
+    saturated = frozenset(
+        s.service for s in recent if s.kind == SignalKind.SATURATION and now - s.at <= fresh
+    )
     victims_by_root: dict[str, set[str]] = defaultdict(set)
     for s in recent:
         if s.kind in SYMPTOMS and now - s.at <= fresh:
-            victims_by_root[root_of(s.service, graph)].add(s.service)
+            victims_by_root[root_of(s.service, graph, saturated)].add(s.service)
 
     incidents = []
     for root, victims in sorted(victims_by_root.items()):

@@ -124,3 +124,17 @@ def test_blame_from_an_earlier_outage_does_not_redirect_a_new_one() -> None:
     ]
     [incident] = diagnose(signals, NOW)
     assert incident.service == "payments"
+
+
+def test_a_saturated_service_keeps_the_blame_for_its_own_slow_calls() -> None:
+    # Out of CPU, checkout's calls to payments look slow too; payments is fine.
+    signals = [
+        sig("checkout", K.SATURATION, value=1.0),
+        sig("checkout", K.LATENCY, value=2.0),
+        sig("checkout", K.DOWNSTREAM, target="payments", value=40),
+        sig("gateway", K.DOWNSTREAM, target="checkout", value=30),
+        sig("gateway", K.LATENCY, value=2.1),
+    ]
+    [incident] = diagnose(signals, NOW)
+    assert (incident.service, incident.klass) == ("checkout", IncidentClass.SATURATION)
+    assert incident.victims == ("gateway",)
