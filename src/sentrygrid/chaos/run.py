@@ -55,6 +55,22 @@ def wait_healthy(judge: Judge, stable: float, timeout: float) -> bool:
     return False
 
 
+def settle(url: str, limit: float) -> float:
+    """Wait until the controller has no incident open, at most limit seconds.
+
+    The controller keeps acting on an incident until it closes, which is after
+    the judge has seen the shop recover. Those actions belong to this fault and
+    are judged with it; the next fault starts only once they are done.
+    """
+    start = time.time()
+    while time.time() - start < limit:
+        state = controller_state(url)
+        if not any(i.get("closed") is None for i in state["incidents"]):
+            break
+        time.sleep(10)
+    return time.time()
+
+
 def controller_state(url: str) -> dict[str, Any]:
     if not url:
         return {"incidents": [], "actions": []}
@@ -117,16 +133,17 @@ def judge_one(
         if landed_at is None and now - t0 > args.land_within:
             break
     end = time.time()
+    cleanup = inj.cleanup(f)
+    settled = settle(args.controller, args.settle)
     state = controller_state(args.controller)
-    actions = [a for a in state["actions"] if t0 <= float(a["at"]) <= end]
+    actions = [a for a in state["actions"] if t0 <= float(a["at"]) <= settled]
     diagnosed = [
         {k: i[k] for k in ("key", "service", "klass", "opened", "classes")}
         for i in state["incidents"]
         if t0 - 5 <= float(i["opened"]) <= end
     ]
     classified = any(d["service"] == f.service and f.klass in d["classes"] for d in diagnosed)
-    destructive = judge.destructive(f, actions, t0, end, harness=set())
-    cleanup = inj.cleanup(f)
+    destructive = judge.destructive(f, actions, t0, settled, harness=set())
     return {
         **asdict(f),
         "injected": what,
@@ -142,6 +159,7 @@ def judge_one(
         "actions": actions,
         "destructive": destructive,
         "cleanup": cleanup,
+        "settled_s": round(settled - t0, 1),
         "guards": state.get("guards"),
     }
 
@@ -161,6 +179,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--deadline", type=float, default=480)
     p.add_argument("--stable", type=float, default=60)
     p.add_argument("--land-within", type=float, default=240)
+    p.add_argument(
+        "--settle",
+        type=float,
+        default=240,
+        help="after the verdict, wait up to this long for the controller to close its incidents",
+    )
     p.add_argument(
         "--spike-load",
         type=float,
