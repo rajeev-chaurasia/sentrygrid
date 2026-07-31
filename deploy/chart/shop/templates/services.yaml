@@ -21,7 +21,8 @@ spec:
       labels: {app: {{ $role }}, track: {{ $track }}, sentrygrid.dev/scrape: "true"}
       annotations: {sentrygrid.dev/version: {{ $rel.version | quote }}}
     spec:
-      terminationGracePeriodSeconds: 5
+      # Room for the pre-stop wait below plus the requests still in flight.
+      terminationGracePeriodSeconds: 15
       {{- with $.Values.nodeSelector }}
       nodeSelector: {{ toYaml . | nindent 8 }}
       {{- end }}
@@ -35,6 +36,12 @@ spec:
           args: [sentrygrid.demo.service]
           env: {{ include "shop.env" (dict "root" $ "role" $role "track" $track "rel" $rel) | nindent 12 }}
           ports: [{name: http, containerPort: 8080}]
+          # A pod being removed keeps serving until its endpoint is gone from
+          # every node; without this, a scale-down or an eviction fails the
+          # requests that were already on their way to it.
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
           # One Python event loop serves probes and traffic alike, so a busy
           # but healthy replica can take more than the default second to answer.
           readinessProbe:
