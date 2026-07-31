@@ -20,6 +20,8 @@ from typing import Any
 
 from script import audit_check
 
+# Fault targets that are the shop's backing stores rather than its services.
+DEPENDENCIES = {"redis", "postgres"}
 RAW = ("incidents.jsonl", "releases.jsonl", "args.json", "audit.json")
 
 
@@ -55,7 +57,8 @@ def incidents(rows: list[dict[str, Any]]) -> dict[str, Any]:
     guards = {r.get("guards") for r in faults if r.get("guards") is not None}
     return {
         "injected": len(faults),
-        "services": len({r["service"] for r in faults}),
+        "services": len({r["service"] for r in faults} - DEPENDENCIES),
+        "dependencies": sorted({r["service"] for r in faults} & DEPENDENCIES),
         "landed": len(landed),
         "not_landed": len(faults) - len(landed),
         "classified": sum(1 for r in landed if r["classified"]),

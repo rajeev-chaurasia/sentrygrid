@@ -21,7 +21,11 @@ END = "<!-- results:end -->"
 def incidents_row(s: dict[str, Any]) -> str:
     i = s["incidents"]
     classes = ", ".join(f"{k.replace('_', ' ')} {v['injected']}" for k, v in i["by_class"].items())
-    cells = [f"{i['injected']} injected incidents across {i['services']} services ({classes})"]
+    deps = " and ".join(d.capitalize() for d in i["dependencies"])
+    cells = [
+        f"{i['injected']} injected incidents across {i['services']} services"
+        f" plus {deps} ({classes})"
+    ]
     if i["guards"] == [False]:
         cells.append("**cooldowns, budgets and every other guard switched off**")
     if i["not_landed"]:

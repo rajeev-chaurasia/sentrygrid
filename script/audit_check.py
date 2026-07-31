@@ -147,7 +147,9 @@ def main(argv: list[str]) -> int:
     with open(os.path.join(d, "incidents.jsonl"), encoding="utf-8") as f:
         rows = [json.loads(line) for line in f if line.strip()]
     faults = [r for r in rows if "id" in r]
-    start = min(float(r["injected_at"]) for r in faults) - 600
+    # Only a minute before the first fault: earlier than that the cluster
+    # belonged to the previous run, whose actions are judged in that run.
+    start = min(float(r["injected_at"]) for r in faults) - 60
     end = max(float(r["injected_at"]) + float(r["deadline_s"]) for r in faults) + 600
     log = writes(read_log(project, cluster, start, end))
     with open(os.path.join(d, "audit.json"), "w", encoding="utf-8") as f:
