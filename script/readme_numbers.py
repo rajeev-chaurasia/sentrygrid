@@ -46,6 +46,28 @@ def incidents_row(s: dict[str, Any]) -> str:
     return "; ".join(cells)
 
 
+def runbook_row(runbook: dict[str, Any], sentrygrid: dict[str, Any]) -> str:
+    """The scripted runbook against SentryGrid, on the faults the runbook ran."""
+    rb = runbook["incidents"]["recovery_s_by_id"]
+    sg = {i: sentrygrid["incidents"]["recovery_s_by_id"].get(i) for i in rb}
+    both = [i for i in rb if rb[i] is not None and sg[i] is not None]
+    n = len(rb)
+    cells = [
+        "a scripted runbook (fixed steps per alert, no correlation) against SentryGrid on"
+        f" the same {n} incidents",
+        f"runbook recovered {sum(v is not None for v in rb.values())} of {n}",
+        f"SentryGrid recovered {sum(v is not None for v in sg.values())} of {n}",
+    ]
+    if both:
+        mean_rb = sum(rb[i] for i in both) / len(both) / 60
+        mean_sg = sum(sg[i] for i in both) / len(both) / 60
+        cells.append(
+            f"**mean recovery over the {len(both)} both recovered:"
+            f" runbook {mean_rb:.1f} min, SentryGrid {mean_sg:.1f} min**"
+        )
+    return "; ".join(cells)
+
+
 def releases_row(s: dict[str, Any]) -> str:
     r = s["releases"]
     cells = [f"{r['releases']} canary releases ({r['regressed']} regressed, {r['good']} good)"]
@@ -62,10 +84,16 @@ def releases_row(s: dict[str, Any]) -> str:
 
 def table() -> str:
     out = [START, "| Run | Result |", "|---|---|"]
+    summaries = {}
     for path in sorted(glob.glob("evidence/*/summary.json")):
         with open(path, encoding="utf-8") as f:
             s = json.load(f)
-        if "incidents" in s:
+        summaries[s["phase"]] = s
+    for s in summaries.values():
+        if s["phase"] == "recovery-runbook":
+            if "incidents" in summaries:
+                out.append(f"| `{s['phase']}` | {runbook_row(s, summaries['incidents'])} |")
+        elif "incidents" in s:
             out.append(f"| `{s['phase']}` | {incidents_row(s)} |")
         if "releases" in s:
             out.append(f"| `{s['phase']}` | {releases_row(s)} |")

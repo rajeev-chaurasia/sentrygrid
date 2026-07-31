@@ -73,6 +73,11 @@ def incidents(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "max": minutes(max(recovery)) if recovery else None,
         },
         "by_class": {k: dict(v) for k, v in sorted(by_class.items())},
+        # Per fault, so another run on the same faults can be set against this one.
+        "recovery_s_by_id": {
+            str(r["id"]): r["recovery_s"] if r["landed"] and r["recovered"] else None
+            for r in sorted(faults, key=lambda r: int(r["id"]))
+        },
         "guards": sorted(guards) if guards else [],
         "stopped": [r["stop"] for r in rows if "stop" in r],
     }

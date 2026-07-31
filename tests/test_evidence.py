@@ -103,3 +103,41 @@ def test_the_readme_table_is_rendered_from_summaries(
     text = Path("README.md").read_text()
     assert "**1 of 1 regressed releases blocked**" in text
     assert os.path.exists("README.md")
+
+
+def test_the_runbook_is_compared_with_sentrygrid_on_the_same_incidents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    # SentryGrid: 1 in 60 s, 2 in 120 s, 3 not recovered, 4 not in the runbook run.
+    write(
+        tmp_path / "evidence" / "incidents",
+        "incidents.jsonl",
+        [
+            incident(1, "rollout", True, True),
+            incident(2, "rollout", True, True),
+            incident(3, "dependency", True, False),
+            incident(4, "dependency", True, True),
+        ],
+    )
+    # The runbook: 1 in 600 s, 2 not recovered, 3 in 900 s.
+    write(
+        tmp_path / "evidence" / "recovery-runbook",
+        "incidents.jsonl",
+        [
+            incident(1, "rollout", True, True, recovery_s=600.0),
+            incident(2, "rollout", True, False),
+            incident(3, "dependency", True, True, recovery_s=900.0),
+        ],
+    )
+    for d in ("incidents", "recovery-runbook"):
+        validate_evidence.main(["v", "summarize", f"evidence/{d}"])
+    Path("README.md").write_text(f"x\n{readme_numbers.START}\n{readme_numbers.END}\ny\n")
+    assert readme_numbers.main(["r"]) == 0
+    text = Path("README.md").read_text()
+    [row] = [line for line in text.splitlines() if line.startswith("| `recovery-runbook`")]
+    assert "the same 3 incidents" in row
+    assert "runbook recovered 2 of 3" in row
+    assert "SentryGrid recovered 2 of 3" in row
+    # Only incident 1 was recovered by both: 600 s against 60 s.
+    assert "runbook 10.0 min, SentryGrid 1.0 min" in row

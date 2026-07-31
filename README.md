@@ -35,8 +35,10 @@ The test bed is twelve services (HTTP services, three Kafka workers, Redis
 and Postgres behind them) under steady load. A fault injector running inside
 the cluster starts each incident from a fixed seed, and a judge outside the
 controller decides recovery from the SLOs and checks every action against
-its own timeline of the cluster. Runs marked as having guards or the gate
-switched off are the same workload without that mechanism, for comparison.
+its own timeline of the cluster, until the controller has closed the incident.
+For the recovery-time comparison, a scripted on-call runbook handles the first
+three incidents of each class in the plan, with SentryGrid switched off, and
+its times are set against SentryGrid's on the same incidents.
 
 <!-- results:start -->
 | Run | Result |
