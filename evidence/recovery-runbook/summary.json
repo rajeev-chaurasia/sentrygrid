@@ -1,0 +1,79 @@
+{
+  "args": [
+    "sentrygrid.chaos.run",
+    "--only",
+    "1,2,3,4,5,6,7,8,9,10,11,18",
+    "--deadline",
+    "1500",
+    "--spike-load",
+    "1.3",
+    "--backlog-rate",
+    "500",
+    "--run",
+    "recovery-runbook"
+  ],
+  "incidents": {
+    "actions_applied": 0,
+    "by_class": {
+      "crash_loop": {
+        "classified": 0,
+        "injected": 3,
+        "landed": 3,
+        "resolved": 3
+      },
+      "dependency": {
+        "classified": 0,
+        "injected": 3,
+        "landed": 3,
+        "resolved": 3
+      },
+      "rollout": {
+        "classified": 0,
+        "injected": 3,
+        "landed": 3,
+        "resolved": 3
+      },
+      "saturation": {
+        "classified": 0,
+        "injected": 3,
+        "landed": 3,
+        "resolved": 2
+      }
+    },
+    "classified": 0,
+    "dependencies": [
+      "redis"
+    ],
+    "destructive": [],
+    "destructive_actions": 0,
+    "guards": [],
+    "incidents_with_destructive_actions": 0,
+    "injected": 12,
+    "landed": 12,
+    "not_landed": 0,
+    "recovery_minutes": {
+      "max": 19.71,
+      "mean": 7.04,
+      "p50": 7.41,
+      "p95": 19.71
+    },
+    "recovery_s_by_id": {
+      "1": 150.6,
+      "10": 1182.7,
+      "11": 966.9,
+      "18": 75.3,
+      "2": 502.1,
+      "3": 170.6,
+      "4": 100.4,
+      "5": 476.9,
+      "6": 496.9,
+      "7": 80.4,
+      "8": 444.6,
+      "9": null
+    },
+    "resolved": 11,
+    "services": 6,
+    "stopped": []
+  },
+  "phase": "recovery-runbook"
+}

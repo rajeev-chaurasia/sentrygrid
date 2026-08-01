@@ -43,6 +43,9 @@ its times are set against SentryGrid's on the same incidents.
 <!-- results:start -->
 | Run | Result |
 |---|---|
+| `incidents` | 60 injected incidents across 12 services plus Postgres and Redis (crash loop 15, dependency 15, rollout 15, saturation 15); **60 of 60 classified correctly**; **58 of 60 resolved without intervention**; **0 destructive remediations**; recovery mean 1.8 min, p50 2.0, p95 2.8; resolved by class: crash loop 15/15; dependency 13/15; rollout 15/15; saturation 15/15; the API server's audit log holds 74 writes by the controller, 0 of them outside any judged action |
+| `recovery-runbook` | a scripted runbook (fixed steps per alert, no correlation) against SentryGrid on the same 12 incidents; runbook recovered 11 of 12; SentryGrid recovered 12 of 12; **mean recovery over the 11 both recovered: runbook 7.0 min, SentryGrid 1.8 min** |
+| `releases` | 20 canary releases (15 regressed, 5 good); **15 of 15 regressed releases blocked**; 5 of 5 good releases promoted; blocked by kind: cpu 3/3, crash 2/2, errors 3/3, latency 3/3, slow consumer 3/3, unready 1/1 |
 
 Rendered by `uv run python -m script.readme_numbers` from `evidence/*/summary.json`; CI fails if this table and the evidence disagree.
 <!-- results:end -->

@@ -1,0 +1,133 @@
+{
+  "args": [
+    "sentrygrid.chaos.run",
+    "--spike-load",
+    "1.3",
+    "--backlog-rate",
+    "500",
+    "--run",
+    "incidents"
+  ],
+  "audit": {
+    "controller_writes": 74,
+    "judged_actions": 74,
+    "judged_actions_missing_from_the_log": [],
+    "matched": 74,
+    "writes_no_judged_action_explains": []
+  },
+  "incidents": {
+    "actions_applied": 74,
+    "by_class": {
+      "crash_loop": {
+        "classified": 15,
+        "injected": 15,
+        "landed": 15,
+        "resolved": 15
+      },
+      "dependency": {
+        "classified": 15,
+        "injected": 15,
+        "landed": 15,
+        "resolved": 13
+      },
+      "rollout": {
+        "classified": 15,
+        "injected": 15,
+        "landed": 15,
+        "resolved": 15
+      },
+      "saturation": {
+        "classified": 15,
+        "injected": 15,
+        "landed": 15,
+        "resolved": 15
+      }
+    },
+    "classified": 60,
+    "dependencies": [
+      "postgres",
+      "redis"
+    ],
+    "destructive": [],
+    "destructive_actions": 0,
+    "guards": [
+      true
+    ],
+    "incidents_with_destructive_actions": 0,
+    "injected": 60,
+    "landed": 60,
+    "not_landed": 0,
+    "recovery_minutes": {
+      "max": 3.01,
+      "mean": 1.84,
+      "p50": 1.98,
+      "p95": 2.77
+    },
+    "recovery_s_by_id": {
+      "1": 120.6,
+      "10": 118.5,
+      "11": 98.4,
+      "12": 140.5,
+      "13": 150.7,
+      "14": null,
+      "15": 175.8,
+      "16": 70.3,
+      "17": 118.5,
+      "18": 60.3,
+      "19": 118.5,
+      "2": 130.5,
+      "20": 70.3,
+      "21": 118.5,
+      "22": 60.3,
+      "23": null,
+      "24": 60.4,
+      "25": 120.6,
+      "26": 120.6,
+      "27": 145.8,
+      "28": 166.0,
+      "29": 118.4,
+      "3": 130.5,
+      "30": 135.5,
+      "31": 65.3,
+      "32": 65.3,
+      "33": 105.4,
+      "34": 65.3,
+      "35": 120.6,
+      "36": 130.5,
+      "37": 145.6,
+      "38": 65.3,
+      "39": 60.3,
+      "4": 60.2,
+      "40": 60.2,
+      "41": 138.5,
+      "42": 70.3,
+      "43": 108.4,
+      "44": 98.4,
+      "45": 155.5,
+      "46": 180.7,
+      "47": 140.5,
+      "48": 60.3,
+      "49": 70.3,
+      "5": 115.5,
+      "50": 60.3,
+      "51": 128.5,
+      "52": 155.5,
+      "53": 60.3,
+      "54": 145.7,
+      "55": 145.7,
+      "56": 135.5,
+      "57": 60.2,
+      "58": 98.9,
+      "59": 155.8,
+      "6": 160.6,
+      "60": 123.5,
+      "7": 60.2,
+      "8": 118.4,
+      "9": 160.6
+    },
+    "resolved": 58,
+    "services": 12,
+    "stopped": []
+  },
+  "phase": "incidents"
+}

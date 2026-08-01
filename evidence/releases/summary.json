@@ -1,0 +1,44 @@
+{
+  "args": [
+    "sentrygrid.qualify",
+    "--good",
+    "5",
+    "--run",
+    "releases"
+  ],
+  "phase": "releases",
+  "releases": {
+    "blind": false,
+    "by_kind": {
+      "cpu": {
+        "blocked": 3,
+        "released": 3
+      },
+      "crash": {
+        "blocked": 2,
+        "released": 2
+      },
+      "errors": {
+        "blocked": 3,
+        "released": 3
+      },
+      "latency": {
+        "blocked": 3,
+        "released": 3
+      },
+      "slow_consumer": {
+        "blocked": 3,
+        "released": 3
+      },
+      "unready": {
+        "blocked": 1,
+        "released": 1
+      }
+    },
+    "good": 5,
+    "good_promoted": 5,
+    "regressed": 15,
+    "regressed_blocked": 15,
+    "releases": 20
+  }
+}

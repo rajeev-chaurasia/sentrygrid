@@ -1,0 +1,452 @@
+{
+ "window": [
+  1796330664.358797,
+  1796349353.87265
+ ],
+ "writes": [
+  {
+   "at": 1796330737.041339,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796330827.077341,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796331057.197888,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796331337.306484,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796331427.0977,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796331617.230437,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/notify-worker-6b5c46569b-rk8g4/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796331817.227998,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796332117.519762,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796332417.93313,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/search-67bcc7f45b-dzv5v/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796332657.999262,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/pricing-d9d8b57d8-n88j9/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796332957.921715,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/search/scale",
+   "status": 0
+  },
+  {
+   "at": 1796333047.838258,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/search/scale",
+   "status": 0
+  },
+  {
+   "at": 1796333137.837861,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/search/scale",
+   "status": 0
+  },
+  {
+   "at": 1796333408.147311,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/cart-6cccd64d9b-lvbl7/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796333788.071798,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/redis-5c77cb6c68-zcdr7/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796334057.956228,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796334147.854402,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796334397.941437,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/search/scale",
+   "status": 0
+  },
+  {
+   "at": 1796334487.781725,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/search/scale",
+   "status": 0
+  },
+  {
+   "at": 1796334587.812207,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/search/scale",
+   "status": 0
+  },
+  {
+   "at": 1796335737.863074,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796335767.813696,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/notify-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796335937.773735,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796336167.936437,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/payments-588ccc789d-9gffr/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796336397.979732,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/ledger-worker-767484c88-5jth5/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796336627.90621,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/checkout-58fc46494d-ngfxt/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796336867.856442,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796337098.077501,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/catalog-f8bc95644-7mj49/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796337327.951929,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/pricing-d9d8b57d8-dmgvl/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796338217.862563,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/search-67bcc7f45b-pwrn9/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796338427.880224,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796338717.900035,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796339107.973731,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796339427.827164,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796339668.104884,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/inventory-57c8695688-69j7f/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796339938.043034,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/pricing/scale",
+   "status": 0
+  },
+  {
+   "at": 1796340107.9247,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/pricing/scale",
+   "status": 0
+  },
+  {
+   "at": 1796340337.941343,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/orders-consumer-85c97c955b-rt5gp/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796340598.065325,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/catalog-f8bc95644-s8qkc/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796340808.050688,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796341048.106684,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/payments-588ccc789d-b5rtp/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796341237.923304,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796341327.849359,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796341568.039986,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/checkout/scale",
+   "status": 0
+  },
+  {
+   "at": 1796341657.867886,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/checkout/scale",
+   "status": 0
+  },
+  {
+   "at": 1796341947.925398,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796342127.947789,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/pricing-d9d8b57d8-dghh5/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796342318.003727,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/users-dcd6f54d8-g6xwg/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796342497.995088,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/inventory-57c8695688-ntm9p/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796342738.191756,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/search-67bcc7f45b-bf79x/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796342987.955119,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796343188.145268,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/redis-5c77cb6c68-vdh6n/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796343447.93442,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/redis-5c77cb6c68-6d6l9/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796343748.004729,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/users/scale",
+   "status": 0
+  },
+  {
+   "at": 1796344088.131931,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/inventory/scale",
+   "status": 0
+  },
+  {
+   "at": 1796344247.941895,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/inventory/scale",
+   "status": 0
+  },
+  {
+   "at": 1796344487.990715,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796344578.007525,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/ledger-worker/scale",
+   "status": 0
+  },
+  {
+   "at": 1796344917.945822,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/inventory-57c8695688-7hpnf/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796345107.952945,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796345288.002882,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/checkout-58fc46494d-7jks6/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796345518.247373,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/search-67bcc7f45b-x9v5s/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796345808.038615,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/payments/scale",
+   "status": 0
+  },
+  {
+   "at": 1796345917.998431,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/payments/scale",
+   "status": 0
+  },
+  {
+   "at": 1796346218.008471,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/cart-6cccd64d9b-qr62s/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796346528.08026,
+   "method": "io.argoproj.v1alpha1.applications.patch",
+   "resource": "argoproj.io/v1alpha1/namespaces/argocd/applications/shop",
+   "status": 0
+  },
+  {
+   "at": 1796346757.915743,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/cart/scale",
+   "status": 0
+  },
+  {
+   "at": 1796347048.077979,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/catalog/scale",
+   "status": 0
+  },
+  {
+   "at": 1796347147.96718,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/catalog/scale",
+   "status": 0
+  },
+  {
+   "at": 1796347237.916305,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/catalog/scale",
+   "status": 0
+  },
+  {
+   "at": 1796347447.98786,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/gateway-846d989d88-66wwv/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796347708.129153,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/redis-5c77cb6c68-6z946/eviction",
+   "status": 0
+  },
+  {
+   "at": 1796348028.179369,
+   "method": "io.k8s.apps.v1.deployments.scale.patch",
+   "resource": "apps/v1/namespaces/shop/deployments/pricing/scale",
+   "status": 0
+  },
+  {
+   "at": 1796348328.264064,
+   "method": "io.k8s.core.v1.pods.eviction.create",
+   "resource": "core/v1/namespaces/shop/pods/users-dcd6f54d8-rwn5c/eviction",
+   "status": 0
+  }
+ ]
+}
